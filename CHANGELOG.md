@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.11.2]
+
+- Teach `Propitech/StyleReadInSystemSpec` to read through `.squish`, `.strip`
+  and `.chomp` called on a script. A heredoc or string such as
+  `<<~JS.squish` passed to `evaluate_script` is now checked like a direct
+  script, and the offense is on the whole argument.
+
 ## [0.11.1]
 
 - Teach `Propitech/SessionAtClockRelativeTime` to read `:open_day` as covering

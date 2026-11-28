@@ -307,14 +307,17 @@ the `Include` globs:
 
 - a string argument to `evaluate_script`, `evaluate_async_script` or
   `execute_script` that contains `getComputedStyle` or
-  `getBoundingClientRect`;
+  `getBoundingClientRect`. A string or heredoc with `.squish`, `.strip` or
+  `.chomp` called on it (`<<~JS.squish`) is read through to the string, and
+  the offense is on the whole argument;
 - a receiverless call to a method defined in the same file that interpolates
   one of its parameters into a string passed to one of those script methods
   (`def measure(script) = page.evaluate_script("#{script}")`), when a string
   argument, or a string value of a keyword argument, contains one of those names;
 - a call to `native.size` or `native.location`.
 
-The cop sees one file at a time and only a string at the call. It does not see
+The cop sees one file at a time and only a string at the call, with or without
+a `.squish`, `.strip` or `.chomp` on it. It does not see
 a script held in a constant or a method of another file and passed by
 reference (`page.evaluate_script(MemberCardProbe::LINK)`). The only way to have
 such a read checked is to write the script literal, or a same-file helper call,

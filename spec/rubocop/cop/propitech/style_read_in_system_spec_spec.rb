@@ -37,6 +37,50 @@ RSpec.describe RuboCop::Cop::Propitech::StyleReadInSystemSpec, :config do
     RUBY
   end
 
+  it "flags a read in a heredoc with .squish, on the whole argument" do
+    expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script(<<~JS.squish)
+                           ^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+        getComputedStyle(document.querySelector('.grid')).display
+      JS
+    RUBY
+  end
+
+  it "flags a read in a heredoc with .strip, on the whole argument" do
+    expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script(<<~JS.strip)
+                           ^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+        document.querySelector('button').getBoundingClientRect().height
+      JS
+    RUBY
+  end
+
+  it "flags a read in a heredoc with chained trims, on the whole argument" do
+    expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script(<<~JS.strip.squish)
+                           ^^^^^^^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+        getComputedStyle(document.querySelector('.grid')).display
+      JS
+    RUBY
+  end
+
+  it "flags a read in a string with .squish and in one with .chomp, on the whole argument" do
+    expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script("getComputedStyle(el).display  ".squish)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+      page.execute_script("el.getBoundingClientRect()\\n".chomp)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+    RUBY
+  end
+
+  it "passes a heredoc script with .squish that reads no style" do
+    expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script(<<~JS.squish)
+        document.title
+      JS
+    RUBY
+  end
+
   it "flags a read given to an endless-def helper that interpolates its argument", :ruby34 do
     expect_offense(<<~'RUBY', "spec/system/a_spec.rb")
       def measure(script) = page.evaluate_script("(() => { #{script} })()")

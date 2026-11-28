@@ -9,8 +9,10 @@ module RuboCop
       # A method defined in the same file that interpolates a parameter into such a script string
       # (`def measure(script) = page.evaluate_script("#{script}")`) is followed: the strings given to
       # a receiverless call of it are checked like a direct script: a string argument, or a string
-      # value of a keyword argument. The cop sees one file at a time and only a string at the call, so
-      # it does not see a script held in a constant or a method of another file and passed by reference
+      # value of a keyword argument. A string or heredoc with `.squish`, `.strip` or `.chomp` called
+      # on it is read through to the string, and the offense is on the whole argument. The cop sees
+      # one file at a time and only a string at the call, so it does not see a script held in a
+      # constant or a method of another file and passed by reference
       # (`page.evaluate_script(MemberCardProbe::LINK)`). The only way to have such a read checked is to
       # write the script literal, or a same-file helper call, at the call site in the spec.
       # @example
@@ -33,6 +35,7 @@ module RuboCop
         SCRIPT_METHODS = %i[evaluate_script evaluate_async_script execute_script].freeze
         STYLE_READS = %w[getComputedStyle getBoundingClientRect].freeze
         NATIVE_READS = %i[size location].freeze
+        SCRIPT_TRIMMERS = %i[squish strip chomp].freeze
 
         def_node_matcher :native_read?, <<~PATTERN
           (call (call _ :native) {:size :location})
@@ -90,11 +93,20 @@ module RuboCop
           node.receiver.nil? && @script_helpers.include?(node.method_name)
         end
 
+        # The script itself: the argument, or the receiver of a `.squish`, `.strip` or `.chomp`
+        # called on it (`<<~JS.squish`), however many are chained.
+        def script_node(argument)
+          argument = argument.receiver while argument.send_type? && SCRIPT_TRIMMERS.include?(argument.method_name) &&
+                                             argument.receiver
+          argument
+        end
+
         def check_script(arguments)
           arguments.each do |argument|
-            next unless argument.str_type? || argument.dstr_type?
+            script = script_node(argument)
+            next unless script.str_type? || script.dstr_type?
 
-            content = argument.each_node(:str).map(&:value).join
+            content = script.each_node(:str).map(&:value).join
             read = STYLE_READS.find { |name| content.include?(name) }
             add_offense(argument, message: format(MSG_SCRIPT, read: read)) if read
           end
