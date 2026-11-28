@@ -10,11 +10,16 @@ module RuboCop
       # (`def measure(script) = page.evaluate_script("#{script}")`) is followed: the strings given to
       # a receiverless call of it are checked like a direct script: a string argument, or a string
       # value of a keyword argument. A string or heredoc with `.squish`, `.strip` or `.chomp` called
-      # on it is read through to the string, and the offense is on the whole argument. The cop sees
-      # one file at a time and only a string at the call, so it does not see a script held in a
-      # constant or a method of another file and passed by reference
+      # on it is read through to the string, and the offense is on the whole argument. A bare call of
+      # a method defined with `def` in the same file (no receiver, no arguments) is read too: its
+      # returned value, the last expression of its body, is the script (the `def` of the nearest
+      # enclosing scope first, then any `def` of that name in the file), whether the call is the
+      # argument (`page.evaluate_script(measure_script)`) or is interpolated into it
+      # (`page.evaluate_script("(#{measure_script})(#{selector.to_json})")`), and the offense is on the
+      # whole argument. The cop sees one file at a time, so it does not see a script held in a
+      # constant, a `let` or a method of another file and passed by reference
       # (`page.evaluate_script(MemberCardProbe::LINK)`). The only way to have such a read checked is to
-      # write the script literal, or a same-file helper call, at the call site in the spec.
+      # write the script literal, or a same-file `def` helper call, at the call site in the spec.
       # @example
       #   # bad
       #   page.evaluate_script("getComputedStyle(el).display")
@@ -43,6 +48,7 @@ module RuboCop
 
         def on_new_investigation
           super
+          @definitions = collect_definitions
           @script_helpers = collect_script_helpers
         end
 
@@ -62,12 +68,17 @@ module RuboCop
         # Names of the methods this file defines whose body interpolates one of their own
         # parameters into a script string, such as `def measure(script) = page.evaluate_script("#{script}")`.
         def collect_script_helpers
-          ast = processed_source.ast
-          return [] unless ast
-
-          ast.each_node(:def).filter_map do |definition|
+          @definitions.values.flatten.filter_map do |definition|
             definition.method_name if script_helper?(definition)
           end
+        end
+
+        # Every `def` of this file by method name, so a call is read wherever the method sits.
+        def collect_definitions
+          ast = processed_source.ast
+          return {} unless ast
+
+          ast.each_node(:def).group_by(&:method_name)
         end
 
         def script_helper?(definition)
@@ -103,13 +114,55 @@ module RuboCop
 
         def check_script(arguments)
           arguments.each do |argument|
-            script = script_node(argument)
-            next unless script.str_type? || script.dstr_type?
-
-            content = script.each_node(:str).map(&:value).join
+            content = script_content(argument, [])
             read = STYLE_READS.find { |name| content.include?(name) }
             add_offense(argument, message: format(MSG_SCRIPT, read: read)) if read
           end
+        end
+
+        # The text of the script an argument holds: a string, the strings of a `dstr`, plus the body
+        # of each same-file `def` helper called bare in the argument or interpolated into it.
+        # `seen` holds the helpers already followed, so a helper that calls itself ends the walk.
+        def script_content(argument, seen)
+          return "" unless argument
+
+          script = script_node(argument)
+          if script.str_type? then script.value
+          elsif script.dstr_type? then dstr_content(script, seen)
+          elsif script.send_type? then helper_content(script, seen)
+          else ""
+          end
+        end
+
+        def dstr_content(script, seen)
+          interpolated = script.children.select(&:begin_type?).flat_map(&:children)
+          script.each_node(:str).map(&:value).join + interpolated.map { |child| script_content(child, seen) }.join
+        end
+
+        # The text of the script a same-file `def` returns, where `call` is a bare call of it: no
+        # receiver and no arguments. The value is the body's last expression.
+        def helper_content(call, seen)
+          definition = helper_definition(call)
+          return "" if definition.nil? || seen.include?(definition)
+
+          body = definition.body
+          script_content(body&.begin_type? ? body.children.last : body, seen + [definition])
+        end
+
+        # The argument-less `def` of that name whose enclosing scope holds the call; where several
+        # do (two example groups defining the same name), the nearest scope's. Where none does (a
+        # `def` in a module or `shared_context` of the file that the group includes), the first
+        # argument-less `def` of that name in the file.
+        def helper_definition(call)
+          return unless call.receiver.nil? && call.arguments.empty?
+
+          candidates = @definitions.fetch(call.method_name, []).select { |definition| definition.arguments.empty? }
+          candidates.select { |definition| in_scope?(call, definition) }
+                    .max_by { |definition| definition.each_ancestor.count } || candidates.first
+        end
+
+        def in_scope?(call, definition)
+          call.each_ancestor.any? { |scope| scope.equal?(definition.parent) }
         end
       end
     end

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.11.3]
+
+- Teach `Propitech/StyleReadInSystemSpec` to read a script that a method
+  defined with `def` in the same file returns. A bare call of it (no receiver,
+  no arguments) given to `evaluate_script`, or interpolated into the script
+  string, is checked like a direct script, using the last expression of the
+  method body, and the offense is on the whole argument. A `let` helper, a
+  constant and a method of another file are still not read.
+
 ## [0.11.2]
 
 - Teach `Propitech/StyleReadInSystemSpec` to read through `.squish`, `.strip`
