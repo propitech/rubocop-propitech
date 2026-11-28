@@ -55,6 +55,15 @@ RSpec.describe RuboCop::Cop::Propitech::StyleReadInSystemSpec, :config do
     RUBY
   end
 
+  it "flags a read in a heredoc with chained trims, on the whole argument" do
+    expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+      page.evaluate_script(<<~JS.strip.squish)
+                           ^^^^^^^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+        getComputedStyle(document.querySelector('.grid')).display
+      JS
+    RUBY
+  end
+
   it "flags a read in a string with .squish and in one with .chomp, on the whole argument" do
     expect_offense(<<~RUBY, "spec/system/a_spec.rb")
       page.evaluate_script("getComputedStyle(el).display  ".squish)
