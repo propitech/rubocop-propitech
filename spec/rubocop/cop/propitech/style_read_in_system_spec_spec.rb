@@ -195,6 +195,203 @@ RSpec.describe RuboCop::Cop::Propitech::StyleReadInSystemSpec, :config do
     RUBY
   end
 
+  context "with a script a same-file def returns" do
+    it "flags a bare call of an endless def that returns a heredoc, at the call site", :ruby34 do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script = <<~JS.squish
+          document.querySelector('button').getBoundingClientRect().height
+        JS
+
+        page.evaluate_script(measure_script)
+                             ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+      RUBY
+    end
+
+    it "flags a bare call of a regular def that returns a heredoc" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          <<~JS
+            getComputedStyle(document.body).display
+          JS
+        end
+
+        page.execute_script(measure_script)
+                            ^^^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+      RUBY
+    end
+
+    it "reads through chained trimmers on the method body and on the call" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          <<~JS.strip.squish
+            el.getBoundingClientRect().width
+          JS
+        end
+
+        page.evaluate_script(measure_script.chomp)
+                             ^^^^^^^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+      RUBY
+    end
+
+    it "flags a method defined after the call" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        page.evaluate_script(measure_script)
+                             ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+
+        def measure_script
+          "el.getBoundingClientRect().height"
+        end
+      RUBY
+    end
+
+    it "reads a method with several statements by its last expression" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          note = "getComputedStyle is not read here"
+          "el.getBoundingClientRect().height"
+        end
+
+        def other_script
+          "el.getBoundingClientRect().height"
+          "return 1"
+        end
+
+        page.evaluate_script(measure_script)
+                             ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+        page.evaluate_script(other_script)
+      RUBY
+    end
+
+    it "flags a helper called inside an interpolated script, on the whole argument", :ruby34 do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script = <<~JS.squish
+          (el) => el.getBoundingClientRect().height
+        JS
+
+        page.evaluate_script("(\#{measure_script})(\#{selector.to_json})")
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+      RUBY
+    end
+
+    it "flags a regular def returning a heredoc, called inside an interpolated heredoc script" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          <<~JS
+            getComputedStyle(el)
+          JS
+        end
+
+        page.evaluate_script(<<~JS.squish)
+                             ^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+          return (\#{measure_script})(el)
+        JS
+      RUBY
+    end
+
+    it "flags a helper interpolated into the second of two literals joined by a line continuation" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          "el.getBoundingClientRect().height"
+        end
+
+        page.evaluate_script("(" \\
+                             ^^^^^ #{script_message("getBoundingClientRect")}
+                             "\#{measure_script})()")
+      RUBY
+    end
+
+    it "reads a def of a shared context of the same file that the group includes", :ruby34 do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        RSpec.shared_context "with a probe" do
+          def measure_script = "el.getBoundingClientRect().height"
+        end
+
+        RSpec.describe "Measuring" do
+          include_context "with a probe"
+
+          it "measures" do
+            page.evaluate_script(measure_script)
+                                 ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+          end
+        end
+      RUBY
+    end
+
+    it "reads the def of the nearest scope when two groups define the same method name", :ruby34 do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        RSpec.describe "First" do
+          def measure_script = "document.title"
+
+          it "reads the title" do
+            page.evaluate_script(measure_script)
+          end
+        end
+
+        RSpec.describe "Second" do
+          def measure_script = "el.getBoundingClientRect().height"
+
+          it "measures" do
+            page.evaluate_script(measure_script)
+                                 ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+          end
+        end
+      RUBY
+    end
+
+    it "passes a def whose script reads no style, bare and interpolated", :ruby34 do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        def count_script = <<~JS.squish
+          document.querySelectorAll('li').length
+        JS
+
+        def label_script
+          "document.title"
+        end
+
+        page.evaluate_script(count_script)
+        page.evaluate_script("(\#{label_script})(\#{selector.to_json})")
+      RUBY
+    end
+
+    it "does not read a call with arguments or a call with a receiver" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script(name)
+          "\#{name}.getBoundingClientRect().height"
+        end
+
+        def probe_script
+          "el.getBoundingClientRect().height"
+        end
+
+        page.evaluate_script(measure_script("el"))
+        page.evaluate_script(helpers.probe_script)
+        page.evaluate_script("(\#{self.probe_script})()")
+      RUBY
+    end
+
+    it "does not read a let helper" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        let(:measure_script) do
+          "el.getBoundingClientRect().height"
+        end
+
+        it "measures" do
+          page.evaluate_script(measure_script)
+        end
+      RUBY
+    end
+
+    it "ends on a helper that calls itself" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        def loop_script
+          "\#{loop_script}"
+        end
+
+        page.evaluate_script(loop_script)
+      RUBY
+    end
+  end
+
   it "is silenced by a rubocop:disable comment that carries the reason" do
     expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
       # rubocop:disable Propitech/StyleReadInSystemSpec -- 44 px hit target (accessibility)
