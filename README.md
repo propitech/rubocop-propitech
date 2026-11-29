@@ -323,6 +323,11 @@ the `Include` globs:
   holds the call (the nearest, where two example groups define the same name),
   then any argument-less `def` of that name in the file, such as one in a
   `shared_context` the group includes;
+- a bare call of a `let` or `let!` block of the same file, given to one of
+  those script methods or interpolated into the script, read the same way: the
+  value of the block is the script, and the `let` is found by the same lookup
+  as a `def` (the nearest enclosing scope first, then any `let` of that name
+  in the file);
 - the same bare call interpolated into a script string
   (`page.evaluate_script("(#{measure_script})(#{selector.to_json})")`). The
   method's script counts as part of the string, and the offense is on the
@@ -331,11 +336,12 @@ the `Include` globs:
 
 The cop sees one file at a time and only a string at the call, with or without
 a `.squish`, `.strip` or `.chomp` on it. It does not see a script held in a
-constant, in a `let` or in a method of another file and passed by reference
-(`page.evaluate_script(MemberCardProbe::LINK)`), and it does not read a
-call that has a receiver or arguments. The only way to have such a read
-checked is to write the script literal, or a same-file `def` helper call, at
-the call site in the spec.
+constant, in a `let` or method of another file, in `let_it_be` or in
+`subject`, and passed by reference
+(`page.evaluate_script(MemberCardProbe::LINK)`), and it does not read a call
+that has a receiver or arguments. The only way to have such a read checked
+is to write the script literal, or a same-file `def` or `let` helper call,
+at the call site in the spec.
 
 It reports at warning severity (`Severity: warning`) and ships disabled.
 `Include` defaults to `spec/system/**/*`. A read that states an

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.11.4]
+
+- Teach `Propitech/StyleReadInSystemSpec` to read a script that a `let` or
+  `let!` block of the same file returns. A bare call of it (no receiver, no
+  arguments) given to `evaluate_script`, or interpolated into the script
+  string, is checked like a direct script, and the offense is on the whole
+  argument. The lookup is the one for a `def` helper: the `let` of the nearest
+  enclosing scope first, then any `let` of that name in the file. This
+  supersedes 0.11.3's note that a `let` helper is not read. `let_it_be`,
+  `subject`, a constant and a method of another file are still not read.
+
 ## [0.11.3]
 
 - Teach `Propitech/StyleReadInSystemSpec` to read a script that a method

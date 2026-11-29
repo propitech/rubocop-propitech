@@ -369,15 +369,98 @@ RSpec.describe RuboCop::Cop::Propitech::StyleReadInSystemSpec, :config do
       RUBY
     end
 
-    it "does not read a let helper" do
-      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+    it "flags a let returning a heredoc, at the call site" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
         let(:measure_script) do
-          "el.getBoundingClientRect().height"
+          <<~JS.squish
+            el.getBoundingClientRect().height
+          JS
         end
 
         it "measures" do
           page.evaluate_script(measure_script)
+                               ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
         end
+      RUBY
+    end
+
+    it "flags a let! with a brace block, called inside an interpolated script" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        let!(:measure_script) { "getComputedStyle(el).display" }
+
+        it "measures" do
+          page.execute_script("return \#{measure_script}")
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+        end
+      RUBY
+    end
+
+    it "takes the let of the nearest scope, then any let of that name in the file" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        describe "a" do
+          let(:measure_script) { "return 1" }
+
+          it("measures") { page.evaluate_script(measure_script) }
+        end
+
+        describe "b" do
+          let(:measure_script) { "el.getBoundingClientRect()" }
+
+          it("measures") { page.evaluate_script(measure_script) }
+                                                ^^^^^^^^^^^^^^ #{script_message("getBoundingClientRect")}
+        end
+
+        shared_context "probe" do
+          let(:probe_script) { "getComputedStyle(el)" }
+        end
+
+        describe "c" do
+          include_context "probe"
+
+          it("measures") { page.evaluate_script(probe_script) }
+                                                ^^^^^^^^^^^^ #{script_message("getComputedStyle")}
+        end
+      RUBY
+    end
+
+    it "does not flag a let whose script has no style read" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        let(:count_script) { "return document.querySelectorAll('li').length" }
+
+        it "counts" do
+          page.evaluate_script(count_script)
+        end
+      RUBY
+    end
+
+    it "does not read a let_it_be or a subject" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        let_it_be(:measure_script) { "el.getBoundingClientRect().height" }
+        subject(:probe_script) { "getComputedStyle(el)" }
+
+        it "measures" do
+          page.evaluate_script(measure_script)
+          page.evaluate_script(probe_script)
+        end
+      RUBY
+    end
+
+    it "does not read a call of a let that has a receiver or arguments" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        let(:measure_script) { "el.getBoundingClientRect().height" }
+
+        it "measures" do
+          page.evaluate_script(helpers.measure_script)
+          page.evaluate_script(measure_script("el"))
+        end
+      RUBY
+    end
+
+    it "ends on a let that calls itself" do
+      expect_no_offenses(<<~RUBY, "spec/system/a_spec.rb")
+        let(:loop_script) { "\#{loop_script}" }
+
+        it("measures") { page.evaluate_script(loop_script) }
       RUBY
     end
 
