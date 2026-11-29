@@ -135,7 +135,7 @@ module RuboCop
         end
 
         def dstr_content(script, seen)
-          interpolated = script.children.select(&:begin_type?).flat_map(&:children)
+          interpolated = script.each_node(:dstr).flat_map(&:children).select(&:begin_type?).flat_map(&:children)
           script.each_node(:str).map(&:value).join + interpolated.map { |child| script_content(child, seen) }.join
         end
 

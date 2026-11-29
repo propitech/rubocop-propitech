@@ -288,6 +288,18 @@ RSpec.describe RuboCop::Cop::Propitech::StyleReadInSystemSpec, :config do
       RUBY
     end
 
+    it "flags a helper interpolated into the second of two literals joined by a line continuation" do
+      expect_offense(<<~RUBY, "spec/system/a_spec.rb")
+        def measure_script
+          "el.getBoundingClientRect().height"
+        end
+
+        page.evaluate_script("(" \\
+                             ^^^^^ #{script_message("getBoundingClientRect")}
+                             "\#{measure_script})()")
+      RUBY
+    end
+
     it "reads a def of a shared context of the same file that the group includes", :ruby34 do
       expect_offense(<<~RUBY, "spec/system/a_spec.rb")
         RSpec.shared_context "with a probe" do
