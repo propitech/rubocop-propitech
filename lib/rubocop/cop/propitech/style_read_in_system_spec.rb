@@ -16,10 +16,12 @@ module RuboCop
       # enclosing scope first, then any `def` of that name in the file), whether the call is the
       # argument (`page.evaluate_script(measure_script)`) or is interpolated into it
       # (`page.evaluate_script("(#{measure_script})(#{selector.to_json})")`), and the offense is on the
-      # whole argument. The cop sees one file at a time, so it does not see a script held in a
-      # constant, a `let` or a method of another file and passed by reference
+      # whole argument. A bare call of a `let` or `let!` block of the same file is read the same way:
+      # the block's value is the script, found by the same lookup. `let_it_be` and `subject` are not
+      # read. The cop sees one file at a time, so it does not see a script held in a constant, a
+      # `let` or a method of another file and passed by reference
       # (`page.evaluate_script(MemberCardProbe::LINK)`). The only way to have such a read checked is to
-      # write the script literal, or a same-file `def` helper call, at the call site in the spec.
+      # write the script literal, or a same-file `def` or `let` helper call, at the call site in the spec.
       # @example
       #   # bad
       #   page.evaluate_script("getComputedStyle(el).display")
@@ -46,6 +48,10 @@ module RuboCop
           (call (call _ :native) {:size :location})
         PATTERN
 
+        # The name of a `let(:name) { ... }` or `let!(:name) { ... }` block; `let_it_be` and
+        # `subject` do not match.
+        def_node_matcher :let_name, "(block (send nil? {:let :let!} (sym $_)) ...)"
+
         def on_new_investigation
           super
           @definitions = collect_definitions
@@ -68,17 +74,19 @@ module RuboCop
         # Names of the methods this file defines whose body interpolates one of their own
         # parameters into a script string, such as `def measure(script) = page.evaluate_script("#{script}")`.
         def collect_script_helpers
-          @definitions.values.flatten.filter_map do |definition|
+          @definitions.values.flatten.select(&:def_type?).filter_map do |definition|
             definition.method_name if script_helper?(definition)
           end
         end
 
-        # Every `def` of this file by method name, so a call is read wherever the method sits.
+        # Every `def`, and every `let` or `let!` block, of this file by name, so a call is read
+        # wherever the method sits.
         def collect_definitions
           ast = processed_source.ast
           return {} unless ast
 
-          ast.each_node(:def).group_by(&:method_name)
+          ast.each_node(:def, :block).select { |node| node.def_type? || let_name(node) }
+             .group_by { |node| node.def_type? ? node.method_name : let_name(node) }
         end
 
         def script_helper?(definition)
@@ -121,7 +129,8 @@ module RuboCop
         end
 
         # The text of the script an argument holds: a string, the strings of a `dstr`, plus the body
-        # of each same-file `def` helper called bare in the argument or interpolated into it.
+        # of each same-file `def` helper or `let` / `let!` block called bare in the argument or
+        # interpolated into it.
         # `seen` holds the helpers already followed, so a helper that calls itself ends the walk.
         def script_content(argument, seen)
           return "" unless argument
@@ -139,8 +148,8 @@ module RuboCop
           script.each_node(:str).map(&:value).join + interpolated.map { |child| script_content(child, seen) }.join
         end
 
-        # The text of the script a same-file `def` returns, where `call` is a bare call of it: no
-        # receiver and no arguments. The value is the body's last expression.
+        # The text of the script a same-file `def` or `let` block returns, where `call` is a bare call
+        # of it: no receiver and no arguments. The value is the body's last expression.
         def helper_content(call, seen)
           definition = helper_definition(call)
           return "" if definition.nil? || seen.include?(definition)
@@ -149,10 +158,10 @@ module RuboCop
           script_content(body&.begin_type? ? body.children.last : body, seen + [definition])
         end
 
-        # The argument-less `def` of that name whose enclosing scope holds the call; where several
-        # do (two example groups defining the same name), the nearest scope's. Where none does (a
-        # `def` in a module or `shared_context` of the file that the group includes), the first
-        # argument-less `def` of that name in the file.
+        # The argument-less `def`, or the `let` / `let!` block, of that name whose enclosing scope
+        # holds the call; where several do (two example groups defining the same name), the nearest
+        # scope's. Where none does (one in a module or `shared_context` of the file that the group
+        # includes), the first of that name in the file.
         def helper_definition(call)
           return unless call.receiver.nil? && call.arguments.empty?
 
