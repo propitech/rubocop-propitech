@@ -425,6 +425,108 @@ it "lists today's sessions", :open_day do
 end
 ```
 
+### `Propitech/FixedDateWithoutFrozenClock`
+
+Flags a fixed date or time built from literals inside an example or group that
+does not freeze the clock. Such an example compares the date with the real
+clock: it passes until that date passes, then fails on every pull request,
+whatever the pull request changed. The cop reports:
+
+- `Date.new`, `Date.civil`, `DateTime.new`, `DateTime.civil`, `Time.new`,
+  `Time.local`, `Time.utc`, `Time.gm`, `Time.mktime` or `Time.zone.local`
+  whose first argument is an integer literal, so `Date.new(2026, 11, day)`
+  counts too;
+- `Time.at` or `Time.zone.at` with a number literal;
+- `parse`, `iso8601` or `strptime` on `Date`, `DateTime`, `Time` or
+  `Time.zone`, and `to_date`, `to_time`, `to_datetime` or `in_time_zone` on a
+  string, where the string literal holds a four-digit year. A string with no
+  year (`Time.zone.parse("9:00")`) is read against today and is left alone.
+
+The clock is frozen for an example when the example, or a group around it in
+the same file:
+
+- is tagged with a name in `FreezingMetadata` (default `freeze_time`), bare or
+  with a value that is not `false` or `nil`;
+- has a `before`, `prepend_before` or `append_before` hook that calls
+  `travel_to` without a block, or an `around` hook whose `travel_to` runs the
+  example (`travel_to(time, &example)`, or a block that calls `example.run`);
+- calls `include_context` with a name in `FreezingSharedContexts`, a list
+  that is empty by default;
+- calls `travel_to` without a block in its own body.
+
+A `travel_to` block freezes only its body, so one inside a `before` hook
+travels back before the example runs and does not freeze the group. A bare
+`freeze_time` never counts, in a hook or in an example: it pins the moving
+now, so a fixed date compared with it still expires. `:open_day` does not
+count for the same reason: an app's `:open_day` hook travels to noon on an
+open day that moves with the real date. A hook in a sibling group does not
+count, and a shared example group is read on its own: it is reported unless
+it freezes the clock itself. A date outside any example or group (a factory,
+a support module, a top-level constant) is not checked.
+
+The freeze itself is never reported: an argument of `travel_to` and a value of
+freezing metadata. The cop does not follow a name, so a date in a `let`, a
+local or a helper that reaches `travel_to` by name (`travel_to(closes_at)`,
+`run_at(Date.new(2026, 7, 8), 9)`) is reported; freeze the group instead.
+
+The cop reads the freeze of the group, not the hook the date sits in. A
+`freeze_time:` hook that wraps each example in `travel_to` runs around the
+example only, so `before_all` and `let_it_be` run on the real clock even under
+a frozen group. A literal date has the same value wherever it is built, so the
+cop leaves a fixed date in `before_all` or `let_it_be` under a frozen group
+alone; what it compares against is the example's clock. Anything else
+`before_all` builds from the clock (`Date.current`, a factory default) still
+reads the real date.
+
+The one exception is the metadata named in `RealClockMetadata` (default
+`real_clock`) on an example or group, with the reason as a non-empty string.
+The cop leaves everything under it, and reports the tag itself, without
+letting anything through, where it is bare or its value is not a non-empty
+string. It serves two cases:
+
+- a time that is never compared with now, such as a formatting check or a
+  pure function of the date it is given:
+  `real_clock: "never compared with now"`;
+- a backlog group not yet fixed, tagged at group level with a reason that
+  names the follow-up ticket: `real_clock: "<follow-up ticket> freezes it"`.
+  The cop keeps checking every new example outside that group, in the same
+  file too.
+
+The exception is never a `rubocop:disable` comment, and the cop's own message
+never suggests one. RuboCop's standard `Exclude` also works, but it stops the
+cop for a whole file, so it is not the recommended path.
+
+The cop ships disabled with `Include: spec/**/*`; an app enables it.
+
+```yaml
+Propitech/FixedDateWithoutFrozenClock:
+  Enabled: true
+  FreezingMetadata:
+    - freeze_time
+  FreezingSharedContexts: []
+  RealClockMetadata: real_clock
+```
+
+```ruby
+# bad
+it "lists the November sessions" do
+  create(:occurrence, starts_at: Time.zone.local(2026, 11, 3, 10))
+  expect(page).to have_text("Upcoming")
+end
+
+# good
+it "lists the November sessions", freeze_time: Time.zone.local(2026, 11, 2) do
+  create(:occurrence, starts_at: Time.zone.local(2026, 11, 3, 10))
+  expect(page).to have_text("Upcoming")
+end
+describe "the November sessions" do
+  before { travel_to(Time.zone.local(2026, 11, 2)) }
+end
+it "prints the date", real_clock: "formatting only, never compared with now" do
+  expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
+end
+```
+
 ## Installation
 
 Add the gem to the lint group of your `Gemfile`:
