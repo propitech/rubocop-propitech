@@ -456,20 +456,123 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
   end
 
   describe "the real_clock exception" do
-    it "ignores everything under an example or group tagged real_clock with a reason" do
+    it "ignores the body of an example tagged real_clock with a reason" do
       expect_no_offenses(<<~RUBY)
-        describe "Date formatting", real_clock: "formatting only, never compared with now" do
-          let(:on) { Date.new(2026, 11, 3) }
-
-          it "prints it" do
-            expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
-          end
-        end
         it "prints it", real_clock: "formatting only" do
           expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
         end
         it "prints it", real_clock: "formatting only, ticket \#{ticket}" do
           expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
+        end
+      RUBY
+    end
+
+    it "ignores a date in the let, subject, hooks and helpers of a group tagged real_clock with a reason" do
+      expect_no_offenses(<<~RUBY)
+        describe "Date formatting", real_clock: "formatting only, never compared with now" do
+          let(:on) { Date.new(2026, 11, 3) }
+          let!(:at) { Time.zone.local(2026, 11, 3, 10) }
+          let_it_be(:invoice) { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+          subject(:label) { format_date(Date.new(2026, 11, 3)) }
+          before { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+          before_all { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+          prepend_before { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+          after { Date.new(2026, 12, 1) }
+          around do |example|
+            with_date(Date.new(2026, 12, 1)) { example.run }
+          end
+
+          def due_on
+            Date.new(2026, 12, 1)
+          end
+        end
+      RUBY
+    end
+
+    it "flags a literal in an example nested in a group tagged real_clock" do
+      expect_offense(<<~RUBY)
+        describe "Date formatting", real_clock: "formatting only, never compared with now" do
+          let(:on) { Date.new(2026, 11, 3) }
+
+          it "prints it" do
+            expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
+                               ^^^^^^^^^^^^^^^^^^^^^ #{message}
+          end
+        end
+      RUBY
+    end
+
+    it "flags a nested group's own let, hook and helper under a group tagged real_clock" do
+      expect_offense(<<~RUBY)
+        describe "Invoices", real_clock: "MOV-1 freezes it" do
+          context "when overdue" do
+            let(:due_on) { Date.new(2026, 12, 1) }
+                           ^^^^^^^^^^^^^^^^^^^^^ #{message}
+            before { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+                                              ^^^^^^^^^^^^^^^^^^^^^ #{message}
+
+            def due_on_date
+              Date.new(2026, 12, 1)
+              ^^^^^^^^^^^^^^^^^^^^^ #{message}
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "flags a literal in an it_behaves_like block, which runs as a nested group, under a group tagged real_clock" do
+      expect_offense(<<~RUBY)
+        describe "Invoices", real_clock: "MOV-1 freezes it" do
+          it_behaves_like "an overdue invoice" do
+            let(:due_on) { Date.new(2026, 12, 1) }
+                           ^^^^^^^^^^^^^^^^^^^^^ #{message}
+          end
+          it_should_behave_like "an overdue invoice" do
+            before { create(:invoice, due_on: Date.new(2026, 12, 1)) }
+                                              ^^^^^^^^^^^^^^^^^^^^^ #{message}
+          end
+        end
+      RUBY
+    end
+
+    it "ignores a literal in an include_examples or include_context block under a group tagged real_clock" do
+      expect_no_offenses(<<~RUBY)
+        describe "Invoices", real_clock: "MOV-1 freezes it" do
+          include_examples "an overdue invoice" do
+            let(:due_on) { Date.new(2026, 12, 1) }
+          end
+          include_context "with invoices" do
+            let(:due_on) { Date.new(2026, 12, 1) }
+          end
+        end
+      RUBY
+    end
+
+    it "reads a tag on a nested example or group for its own level, under a tagged group or not" do
+      expect_no_offenses(<<~RUBY)
+        describe "Invoices", real_clock: "MOV-1 freezes it" do
+          let(:on) { Date.new(2026, 11, 3) }
+
+          it "prints it", real_clock: "formatting only" do
+            expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
+          end
+
+          context "when overdue", real_clock: "formatting only" do
+            let(:due_on) { Date.new(2026, 12, 1) }
+          end
+        end
+      RUBY
+    end
+
+    it "flags a group's own let when only an example inside it is tagged real_clock" do
+      expect_offense(<<~RUBY)
+        describe "Invoices" do
+          let(:due_on) { Date.new(2026, 12, 1) }
+                         ^^^^^^^^^^^^^^^^^^^^^ #{message}
+
+          it "prints it", real_clock: "formatting only" do
+            expect(format_date(due_on)).to eq("1 Dec 2026")
+          end
         end
       RUBY
     end

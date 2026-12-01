@@ -139,7 +139,7 @@ Propitech/SessionAtClockRelativeTime:
     - occurrence
 
 Propitech/FixedDateWithoutFrozenClock:
-  Description: 'Flag a fixed date built from literals (Date.new(2026, 11, 3), Time.zone.local(...), Time.zone.parse("2026-11-03")) in a spec example or group that does not pin the clock to a fixed time; tag the group freeze_time: <time> or call travel_to(<time>) without a block in a before hook (a bare freeze_time does not count). The one exception is real_clock: "<reason>" metadata on the example or group.'
+  Description: 'Flag a fixed date built from literals (Date.new(2026, 11, 3), Time.zone.local(...), Time.zone.parse("2026-11-03")) in a spec example or group that does not pin the clock to a fixed time; tag the group freeze_time: <time> or call travel_to(<time>) without a block in a before hook (a bare freeze_time does not count). The one exception is real_clock: "<reason>" metadata, which covers only its own level: an example''s body, or a group''s own let, subject, hooks and def helpers, never a nested example or group.'
   Enabled: false
   VersionAdded: '0.12.0'
   Include:

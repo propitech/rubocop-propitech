@@ -480,17 +480,24 @@ reads the real date.
 
 The one exception is the metadata named in `RealClockMetadata` (default
 `real_clock`) on an example or group, with the reason as a non-empty string.
-The cop leaves everything under it, and reports the tag itself, without
-letting anything through, where it is bare or its value is not a non-empty
-string. It serves two cases:
+It covers its own level only. On an example it covers that example's body. On
+a group it covers the dates the group defines itself: its `let`, `let!`,
+`let_it_be` and `subject`, its hooks (`before`, `after`, `around`,
+`before_all` and the like) and its `def` helpers. It never covers a literal
+inside a nested example or in a nested group's own definitions: each of those
+needs its own tag or a freeze. A block given to `it_behaves_like` or
+`it_should_behave_like` runs as a nested group, so it is not covered either;
+a block given to `include_examples` or `include_context` runs in the current
+group and is. The cop reports the tag itself, without letting anything
+through, where it is bare or its value is not a non-empty string. It serves
+two cases:
 
 - a time that is never compared with now, such as a formatting check or a
   pure function of the date it is given:
   `real_clock: "never compared with now"`;
-- a backlog group not yet fixed, tagged at group level with a reason that
-  names the follow-up ticket: `real_clock: "<follow-up ticket> freezes it"`.
-  The cop keeps checking every new example outside that group, in the same
-  file too.
+- a backlog group not yet fixed, tagged with a reason that names the
+  follow-up ticket: `real_clock: "<follow-up ticket> freezes it"`. The cop
+  keeps checking every new example, in that group too.
 
 The exception is never a `rubocop:disable` comment, and the cop's own message
 never suggests one. RuboCop's standard `Exclude` also works, but it stops the

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.13.0]
+
+- Narrow `real_clock: "<reason>"` in `Propitech/FixedDateWithoutFrozenClock`
+  to the level that carries it. On an example it covers that example's body;
+  on a group it covers the dates the group defines itself: its `let`, `let!`,
+  `let_it_be`, `subject`, hooks and `def` helpers. It no longer covers a
+  literal inside a nested example or in a nested group's own definitions, so
+  a backlog tag on an outer group stops hiding new examples written under it.
+  Each nested example or group needs its own tag or a freeze. A block given
+  to `it_behaves_like` or `it_should_behave_like` runs as a nested group and
+  is not covered; one given to `include_examples` or `include_context` runs
+  in the current group and is.
+
 ## [0.12.0]
 
 - Add `Propitech/FixedDateWithoutFrozenClock`, shipping disabled with

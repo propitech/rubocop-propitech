@@ -19,7 +19,10 @@ module RuboCop
       # freeze and never reported. The README lists every form.
       #
       # A time never compared with now goes under `RealClockMetadata` with a non-empty reason
-      # (`real_clock: "never compared with now"`); the tag without a reason is reported.
+      # (`real_clock: "never compared with now"`); the tag without a reason is reported. The tag covers
+      # its own level only: on an example, that example's body; on a group, the group's own `let`,
+      # `subject`, hooks and `def` helpers. A nested example or group needs its own tag or a freeze, and
+      # an `it_behaves_like` block is a nested group; an `include_examples` block is the group's own.
       # @example
       #   # bad
       #   it "lists the November sessions" do
@@ -58,6 +61,8 @@ module RuboCop
           fdescribe fcontext ffeature fit fspecify fscenario fexample
           xdescribe xcontext xfeature xit xspecify xscenario xexample
         ].freeze
+
+        NESTING_INCLUDES = %i[it_behaves_like it_should_behave_like].freeze
 
         RESTRICT_ON_SEND = (
           NUMERIC_CONSTRUCTORS + EPOCH_CONSTRUCTORS + STRING_CONSTRUCTORS + STRING_CONVERSIONS + EXAMPLE_METHODS
@@ -109,11 +114,21 @@ module RuboCop
           node&.str_type? && YEAR.match?(node.value)
         end
 
+        # The tag covers its own level only: the nearest example or group around the node must carry it.
+        # A literal in a nested example or a nested group's own `let`, hook or helper needs its own tag.
+        # An `it_behaves_like` block runs as a nested group, so it is a level of its own that carries no
+        # tag; an `include_examples` or `include_context` block runs in the current group.
         def real_clock_context?(node)
-          node.each_ancestor(:block, :numblock, :itblock).any? do |block|
-            call = block.send_node
-            example_call?(call) && real_clock_pairs(call).any? { |pair| reason?(pair.value) }
+          owner = node.each_ancestor(:block, :numblock, :itblock).find do |block|
+            example_call?(block.send_node) || nesting_include?(block.send_node)
           end
+          return false if owner.nil? || nesting_include?(owner.send_node)
+
+          real_clock_pairs(owner.send_node).any? { |pair| reason?(pair.value) }
+        end
+
+        def nesting_include?(call)
+          call.receiver.nil? && NESTING_INCLUDES.include?(call.method_name)
         end
 
         # A bare tag, or a tag whose value is not a non-empty string, carries no reason.
