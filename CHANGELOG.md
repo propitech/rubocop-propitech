@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.12.0]
+
+- Add `Propitech/FixedDateWithoutFrozenClock`, shipping disabled with
+  `Include: spec/**/*`. It flags a fixed date or time built from literals
+  (`Date.new(2026, 11, 3)`, `Time.zone.local(...)`, `Time.utc(...)`, or
+  `Time.zone.parse` and the like on a string that holds a year) inside an
+  example or group that does not freeze the clock: such an example passes
+  until that date passes, then fails on every pull request. A group freezes
+  the clock with metadata named in `FreezingMetadata` (default `freeze_time`),
+  a `before` hook that calls `travel_to` without a block, an `around` hook
+  whose `travel_to` runs the example, or a shared context named in
+  `FreezingSharedContexts`. A `travel_to` block freezes only its body, and
+  neither a bare `freeze_time` nor `:open_day` freezes, since both pin a now
+  that moves with the real date. The argument of `travel_to` and the value of
+  freezing metadata are never reported. The one exception is
+  `real_clock: "<reason>"` metadata (`RealClockMetadata`) on an example or
+  group, for a time never compared with now or a backlog group; the tag
+  without a reason is reported.
+
 ## [0.11.3]
 
 - Teach `Propitech/StyleReadInSystemSpec` to read a script that a method
