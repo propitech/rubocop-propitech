@@ -445,8 +445,9 @@ whatever the pull request changed. The cop reports:
 The clock is frozen for an example when the example, or a group around it in
 the same file:
 
-- is tagged with a name in `FreezingMetadata` (default `freeze_time`), bare or
-  with a value that is not `false` or `nil`;
+- is tagged with a name in `FreezingMetadata` (default `freeze_time`) given a
+  time, such as `freeze_time: Time.zone.local(2026, 11, 2)` or a variable: any
+  value but a literal `true`, `false` or `nil`;
 - has a `before`, `prepend_before` or `append_before` hook that calls
   `travel_to` without a block, or an `around` hook whose `travel_to` runs the
   example (`travel_to(time, &example)`, or a block that calls `example.run`);
@@ -456,13 +457,16 @@ the same file:
 
 A `travel_to` block freezes only its body, so one inside a `before` hook
 travels back before the example runs and does not freeze the group. A bare
-`freeze_time` never counts, in a hook or in an example: it pins the moving
-now, so a fixed date compared with it still expires. `:open_day` does not
-count for the same reason: an app's `:open_day` hook travels to noon on an
-open day that moves with the real date. A hook in a sibling group does not
-count, and a shared example group is read on its own: it is reported unless
-it freezes the clock itself. A date outside any example or group (a factory,
-a support module, a top-level constant) is not checked.
+`freeze_time` call never counts, in a hook or in an example: it pins the
+moving now, so a fixed date compared with it still expires. `:open_day` does
+not count for the same reason: an app's `:open_day` hook travels to noon on an
+open day that moves with the real date. A bare `:freeze_time` tag and
+`freeze_time: true` do not count either: RSpec stores the bare tag as `true`,
+so a hook that travels to the tag's value has no time to travel to
+(`travel_to(true)` raises). A hook in a sibling group does not count, and a
+shared example group is read on its own: it is reported unless it freezes the
+clock itself. A date outside any example or group (a factory, a support
+module, a top-level constant) is not checked.
 
 The freeze itself is never reported: an argument of `travel_to` and a value of
 freezing metadata. The cop does not follow a name, so a date in a `let`, a

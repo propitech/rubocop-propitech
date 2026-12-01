@@ -16,10 +16,10 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
     format(described_class::TAG_MSG, tag: "real_clock")
   end
 
-  it "says why the example fails and how to freeze the clock" do
-    expect(message).to include("passes until that date passes", "every pull request", "freeze_time:",
-                               "travel_to(Time.zone.local(...))", "without a block", "before",
-                               "bare `freeze_time`")
+  it "says why the example fails and to give the clock a fixed time" do
+    expect(message).to include("passes until that date passes", "every pull request", "fixed time",
+                               "freeze_time: Time.zone.local(...)", "travel_to(Time.zone.local(...))",
+                               "without a block", "before", "bare `:freeze_time`", "`freeze_time: true`")
     expect(message).not_to include("rubocop:disable")
   end
 
@@ -250,11 +250,8 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
   end
 
   describe "groups that freeze the clock" do
-    it "ignores an example or group tagged :freeze_time, bare or with a value" do
+    it "ignores an example or group tagged freeze_time with a time" do
       expect_no_offenses(<<~RUBY)
-        describe "Invoices", :freeze_time do
-          let(:due_on) { Date.new(2026, 12, 1) }
-        end
         context "Invoices", freeze_time: Time.zone.local(2026, 11, 2) do
           context "when overdue" do
             it "shows it" do
@@ -265,18 +262,43 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
         it "shows it", freeze_time: Time.zone.local(2026, 11, 2) do
           expect(invoice.due_on).to eq(Date.new(2026, 12, 1))
         end
+        describe "Invoices", freeze_time: opened_at do
+          let(:due_on) { Date.new(2026, 12, 1) }
+        end
+      RUBY
+    end
+
+    it "flags a group tagged with a bare :freeze_time, which gives the hook no time" do
+      expect_offense(<<~RUBY)
+        describe "Invoices", :freeze_time do
+          let(:due_on) { Date.new(2026, 12, 1) }
+                         ^^^^^^^^^^^^^^^^^^^^^ #{message}
+        end
+        it "shows it", :freeze_time do
+          expect(invoice.due_on).to eq(Date.new(2026, 12, 1))
+                                       ^^^^^^^^^^^^^^^^^^^^^ #{message}
+        end
+      RUBY
+    end
+
+    it "flags a group tagged freeze_time: true, which gives the hook no time" do
+      expect_offense(<<~RUBY)
+        describe "Invoices", freeze_time: true do
+          let(:due_on) { Date.new(2026, 12, 1) }
+                         ^^^^^^^^^^^^^^^^^^^^^ #{message}
+        end
       RUBY
     end
 
     it "reads the freezing tags from FreezingMetadata" do
       cop_config["FreezingMetadata"] = %w[frozen_clock]
       expect_no_offenses(<<~RUBY)
-        describe "Invoices", :frozen_clock do
+        describe "Invoices", frozen_clock: Time.zone.local(2026, 11, 2) do
           let(:due_on) { Date.new(2026, 12, 1) }
         end
       RUBY
       expect_offense(<<~RUBY)
-        describe "Invoices", :freeze_time do
+        describe "Invoices", freeze_time: opened_at do
           let(:due_on) { Date.new(2026, 12, 1) }
                          ^^^^^^^^^^^^^^^^^^^^^ #{message}
         end

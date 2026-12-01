@@ -10,10 +10,11 @@ module RuboCop
       # example passes until that date passes, then fails on every pull request.
       #
       # The clock is frozen when the example, or a group around it in the same file, is tagged with
-      # `FreezingMetadata`, has a `before` hook that calls `travel_to` without a block (or an `around`
-      # hook whose `travel_to` runs the example), includes a context named in `FreezingSharedContexts`,
-      # or calls `travel_to` without a block in its own body. A `travel_to` block freezes only its body,
-      # and a bare `freeze_time` never freezes: it pins the moving now. The
+      # `FreezingMetadata` given a time, has a `before` hook that calls `travel_to` without a block (or
+      # an `around` hook whose `travel_to` runs the example), includes a context named in
+      # `FreezingSharedContexts`, or calls `travel_to` without a block in its own body. A `travel_to`
+      # block freezes only its body. A bare `freeze_time` call never freezes: it pins the moving now. A
+      # bare `:freeze_time` tag and `freeze_time: true` never freeze either: they give no time. The
       # cop reads the group's freeze, not the hook the date sits in, so `before_all` and `let_it_be` under
       # a frozen group are left alone. An argument of `travel_to` and a value of freezing metadata are the
       # freeze and never reported. The README lists every form.
@@ -37,9 +38,10 @@ module RuboCop
         include FixedDateClockFreeze
 
         MSG = "Do not build a fixed date in an example that runs on the real clock: it passes until that " \
-              "date passes, then fails on every pull request. Pin a fixed time: tag the group " \
+              "date passes, then fails on every pull request. Give the clock a fixed time: tag the group " \
               "`freeze_time: Time.zone.local(...)`, or call `travel_to(Time.zone.local(...))` without a " \
-              "block in a `before` hook. A bare `freeze_time` pins the moving now and does not help."
+              "block in a `before` hook. A `freeze_time` with no time (a bare call, a bare `:freeze_time` " \
+              "tag or `freeze_time: true`) does not help."
         TAG_MSG = "Give `%<tag>s` a reason as a non-empty string, such as " \
                   "`%<tag>s: \"never compared with now\"`; without one it does not let a fixed date through."
 

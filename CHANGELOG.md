@@ -14,6 +14,13 @@
   to `it_behaves_like` or `it_should_behave_like` runs as a nested group and
   is not covered; one given to `include_examples` or `include_context` runs
   in the current group and is.
+- Stop counting a bare `:freeze_time` tag, or `freeze_time: true`, as a
+  freeze in `Propitech/FixedDateWithoutFrozenClock`. RSpec stores the bare
+  tag as `true`, so a hook that travels to the tag's value calls
+  `travel_to(true)` and raises. A name in `FreezingMetadata` now freezes only
+  with a value other than a literal `true`, `false` or `nil`, such as
+  `freeze_time: Time.zone.local(...)` or a variable. The offense message now
+  says to give the clock a fixed time.
 
 ## [0.12.0]
 

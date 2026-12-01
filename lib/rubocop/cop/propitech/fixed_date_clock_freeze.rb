@@ -12,9 +12,9 @@ module RuboCop
         private
 
         # True where an enclosing block freezes the clock for the node: a `travel_to` block, or an example
-        # or group that is tagged with freezing metadata, has a freezing hook or shared context, or calls
-        # `travel_to` without a block in its own body. A bare `freeze_time` pins the moving now, so it never
-        # counts.
+        # or group that is tagged with freezing metadata given a time, has a freezing hook or shared context,
+        # or calls `travel_to` without a block in its own body. A bare `freeze_time` call pins the moving
+        # now, and a bare tag gives no time, so neither counts.
         def clock_frozen?(node)
           node.each_ancestor(*BLOCK_TYPES).any? do |block|
             call = block.send_node
@@ -66,13 +66,12 @@ module RuboCop
           (name&.str_type? || name&.sym_type?) && freezing_shared_contexts.include?(name.value.to_s)
         end
 
+        # Only a tag with a time freezes: `freeze_time: Time.zone.local(...)`, a variable, or any value but
+        # a literal `true`, `false` or `nil`. A bare `:freeze_time` symbol is `true` in RSpec metadata, so
+        # it and `freeze_time: true` give the hook no time to travel to.
         def freezing_tagged?(call)
-          call.arguments.any? do |argument|
-            if argument.hash_type?
-              argument.pairs.any? { |pair| freezing_key?(pair.key) && !pair.value.falsey_literal? }
-            else
-              freezing_key?(argument)
-            end
+          call.arguments.select(&:hash_type?).flat_map(&:pairs).any? do |pair|
+            freezing_key?(pair.key) && !pair.value.falsey_literal? && !pair.value.true_type?
           end
         end
 
