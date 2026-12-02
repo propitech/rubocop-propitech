@@ -10,16 +10,20 @@ module RuboCop
       # example passes until that date passes, then fails on every pull request.
       #
       # The clock is frozen when the example, or a group around it in the same file, is tagged with
-      # `FreezingMetadata`, has a `before` hook that calls `travel_to` without a block (or an `around`
-      # hook whose `travel_to` runs the example), includes a context named in `FreezingSharedContexts`,
-      # or calls `travel_to` without a block in its own body. A `travel_to` block freezes only its body,
-      # and a bare `freeze_time` never freezes: it pins the moving now. The
+      # `FreezingMetadata` given a time, has a `before` hook that calls `travel_to` without a block (or
+      # an `around` hook whose `travel_to` runs the example), includes a context named in
+      # `FreezingSharedContexts`, or calls `travel_to` without a block in its own body. A `travel_to`
+      # block freezes only its body. A bare `freeze_time` call never freezes: it pins the moving now. A
+      # bare `:freeze_time` tag and `freeze_time: true` never freeze either: they give no time. The
       # cop reads the group's freeze, not the hook the date sits in, so `before_all` and `let_it_be` under
       # a frozen group are left alone. An argument of `travel_to` and a value of freezing metadata are the
       # freeze and never reported. The README lists every form.
       #
       # A time never compared with now goes under `RealClockMetadata` with a non-empty reason
-      # (`real_clock: "never compared with now"`); the tag without a reason is reported.
+      # (`real_clock: "never compared with now"`); the tag without a reason is reported. The tag covers
+      # its own level only: on an example, that example's body; on a group, the group's own `let`,
+      # `subject`, hooks and `def` helpers. A nested example or group needs its own tag or a freeze, and
+      # an `it_behaves_like` block is a nested group; an `include_examples` block is the group's own.
       # @example
       #   # bad
       #   it "lists the November sessions" do
@@ -34,9 +38,10 @@ module RuboCop
         include FixedDateClockFreeze
 
         MSG = "Do not build a fixed date in an example that runs on the real clock: it passes until that " \
-              "date passes, then fails on every pull request. Pin a fixed time: tag the group " \
+              "date passes, then fails on every pull request. Give the clock a fixed time: tag the group " \
               "`freeze_time: Time.zone.local(...)`, or call `travel_to(Time.zone.local(...))` without a " \
-              "block in a `before` hook. A bare `freeze_time` pins the moving now and does not help."
+              "block in a `before` hook. A `freeze_time` with no time (a bare call, a bare `:freeze_time` " \
+              "tag or `freeze_time: true`) does not help."
         TAG_MSG = "Give `%<tag>s` a reason as a non-empty string, such as " \
                   "`%<tag>s: \"never compared with now\"`; without one it does not let a fixed date through."
 
@@ -58,6 +63,8 @@ module RuboCop
           fdescribe fcontext ffeature fit fspecify fscenario fexample
           xdescribe xcontext xfeature xit xspecify xscenario xexample
         ].freeze
+
+        NESTING_INCLUDES = %i[it_behaves_like it_should_behave_like].freeze
 
         RESTRICT_ON_SEND = (
           NUMERIC_CONSTRUCTORS + EPOCH_CONSTRUCTORS + STRING_CONSTRUCTORS + STRING_CONVERSIONS + EXAMPLE_METHODS
@@ -109,11 +116,21 @@ module RuboCop
           node&.str_type? && YEAR.match?(node.value)
         end
 
+        # The tag covers its own level only: the nearest example or group around the node must carry it.
+        # A literal in a nested example or a nested group's own `let`, hook or helper needs its own tag.
+        # An `it_behaves_like` block runs as a nested group, so it is a level of its own that carries no
+        # tag; an `include_examples` or `include_context` block runs in the current group.
         def real_clock_context?(node)
-          node.each_ancestor(:block, :numblock, :itblock).any? do |block|
-            call = block.send_node
-            example_call?(call) && real_clock_pairs(call).any? { |pair| reason?(pair.value) }
+          owner = node.each_ancestor(:block, :numblock, :itblock).find do |block|
+            example_call?(block.send_node) || nesting_include?(block.send_node)
           end
+          return false if owner.nil? || nesting_include?(owner.send_node)
+
+          real_clock_pairs(owner.send_node).any? { |pair| reason?(pair.value) }
+        end
+
+        def nesting_include?(call)
+          call.receiver.nil? && NESTING_INCLUDES.include?(call.method_name)
         end
 
         # A bare tag, or a tag whose value is not a non-empty string, carries no reason.
