@@ -159,13 +159,15 @@ end
 
 Keeps each event subscriber in the domain that reacts, as Rules 3 and 4 of
 movely's `docs/events.md` ask. A subscriber is a class declared with
-`DomainEvents::Subscriber` as its base class. The cop flags:
+`DomainEvents::Subscriber` (async) or `DomainEvents::SyncSubscriber` (it runs
+inside the publisher's transaction) as its base class; every check below
+applies to both. The cop flags:
 
 - a subscriber that is not named `<Domain>::<Reaction>Subscriber`, or whose
   file is not `app/jobs/<domain>/<reaction>_subscriber.rb`, the path movely's
   `event_subscriber` generator writes;
 - a class named `...Subscriber` in a file under `app/jobs/` that does not
-  inherit `DomainEvents::Subscriber`;
+  inherit `DomainEvents::Subscriber` or `DomainEvents::SyncSubscriber`;
 - a `publish` call inside a subscriber whose first argument is a
   `DomainEvents::...` class, or whose receiver names a class ending in
   `Publisher` (`DomainEvents::Publisher`, `Bookings::EventPublisher`): chain
@@ -602,10 +604,11 @@ and `BaseClass` name where the app's events live, and `PastParticiples`,
 changes its word lists.
 
 `Propitech/SubscriberShape` ships enabled and runs under plain `rubocop`.
-`BaseClass`, `Directory` and `NameSuffix` name the app's subscriber base and
-where subscribers live, `CommandsNamespace` the module that holds each
-domain's commands, and `EventNamespace`, `Publisher` and `PublishMethods` the
-publish call it treats as a chain.
+`BaseClass` (one name or a list, defaulting to `DomainEvents::Subscriber` and
+`DomainEvents::SyncSubscriber`), `Directory` and `NameSuffix` name the app's
+subscriber bases and where subscribers live, `CommandsNamespace` the module
+that holds each domain's commands, and `EventNamespace`, `Publisher` and
+`PublishMethods` the publish call it treats as a chain.
 
 `Propitech/FormSignInOutsideAllowList`, `Propitech/AuditTagOnExampleGroup`,
 `Propitech/StyleReadInSystemSpec` and `Propitech/FileOutsideAllowList` ship

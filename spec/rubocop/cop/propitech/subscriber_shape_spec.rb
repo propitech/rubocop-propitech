@@ -9,7 +9,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
                                        file_suffix: "subscriber")
   end
 
-  def base_message(name, base: "DomainEvents::Subscriber")
+  def base_message(name, base: "`DomainEvents::Subscriber` or `DomainEvents::SyncSubscriber`")
     format(described_class::MSG_BASE, name: name, base: base)
   end
 
@@ -105,6 +105,40 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
   end
 
   context "with the base class of a subscriber" do
+    it "passes a synchronous subscriber inheriting DomainEvents::SyncSubscriber" do
+      expect_no_offenses(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < DomainEvents::SyncSubscriber
+            def handle(event)
+              Commands::Plans::Redraw.call(run_id: event.data.fetch(:run_id))
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "applies the body checks to a synchronous subscriber" do
+      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < DomainEvents::SyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^ #{foreign_message("Commands::Invoices::Create", "Plans::RedrawSubscriber", "Plans", "Invoices")}
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "flags a base class that only resembles an accepted one" do
+      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
     it "flags a class named and placed as a subscriber with another base class" do
       expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
         module Plans
@@ -284,6 +318,16 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
               Commands::Invoices::Create.call
             end
           end
+        end
+      RUBY
+    end
+
+    it "accepts a list of base classes in BaseClass" do
+      cop_config["BaseClass"] = %w[Events::Handler Events::SyncHandler]
+
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < Events::SyncHandler; end
         end
       RUBY
     end

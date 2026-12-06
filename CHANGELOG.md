@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.14.0]
+
+- Accept `DomainEvents::SyncSubscriber` as a subscriber base in
+  `Propitech/SubscriberShape`. `BaseClass` now takes one name or a list and
+  defaults to `DomainEvents::Subscriber` and `DomainEvents::SyncSubscriber`,
+  so a `*Subscriber` class under `app/jobs/` inheriting either one passes and
+  gets the same placement, chain-depth and foreign-command checks. A class
+  with any other base is still flagged, and its message now names both
+  bases. A config that sets `BaseClass` to one string keeps working.
+
 ## [0.13.0]
 
 - Narrow `real_clock: "<reason>"` in `Propitech/FixedDateWithoutFrozenClock`
