@@ -92,7 +92,9 @@ Propitech/SubscriberShape:
   Description: 'Keep each event subscriber at <Domain>::<Reaction>Subscriber in its domain''s directory, inheriting the subscriber base; it publishes no event and calls only its own domain''s commands.'
   Enabled: true
   VersionAdded: '0.8.0'
-  BaseClass: 'DomainEvents::Subscriber'
+  BaseClass:
+    - 'DomainEvents::Subscriber'
+    - 'DomainEvents::SyncSubscriber'
   Directory: 'app/jobs'
   NameSuffix: 'Subscriber'
   CommandsNamespace: 'Commands'

@@ -5,7 +5,7 @@ module RuboCop
     module Propitech
       # Keeps each event subscriber in its reacting domain, running only that domain's commands.
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
-      # @example BaseClass: DomainEvents::Subscriber, Directory: app/jobs (defaults)
+      # @example BaseClass: [DomainEvents::Subscriber, DomainEvents::SyncSubscriber], Directory: app/jobs (defaults)
       #   # bad, in app/jobs/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::Subscriber; end
       #
@@ -31,7 +31,7 @@ module RuboCop
         MSG_PLACE = "Declare subscriber `%<name>s` as `<Domain>::<Reaction>%<suffix>s` in " \
                     "`%<directory>s/<domain>/<reaction>_%<file_suffix>s.rb`: a subscriber belongs to the " \
                     "reacting domain (docs/events.md Rule 3)."
-        MSG_BASE = "Make `%<name>s` inherit `%<base>s`: a class named and placed as a subscriber is one " \
+        MSG_BASE = "Make `%<name>s` inherit %<base>s: a class named and placed as a subscriber is one " \
                    "(docs/events.md Rule 3)."
         MSG_CHAIN = "Do not publish an event from subscriber `%<name>s`: chain depth is one, so a second hop " \
                     "is a saga planned in its own ticket (docs/events.md Rule 4)."
@@ -40,7 +40,7 @@ module RuboCop
                       "a saga (docs/events.md Rules 3 and 4)."
 
         DEFAULTS = {
-          "BaseClass" => "DomainEvents::Subscriber",
+          "BaseClass" => %w[DomainEvents::Subscriber DomainEvents::SyncSubscriber],
           "Directory" => "app/jobs",
           "NameSuffix" => "Subscriber",
           "CommandsNamespace" => "Commands",
@@ -55,7 +55,7 @@ module RuboCop
             check_place(node, path)
             check_body(node, path)
           elsif in_directory? && path.last.end_with?(option("NameSuffix"))
-            report(node.parent_class || node.identifier, MSG_BASE, path, base: option("BaseClass"))
+            report(node.parent_class || node.identifier, MSG_BASE, path, base: base_names)
           end
         end
 
@@ -126,8 +126,13 @@ module RuboCop
         end
 
         def subscriber_base?(superclass)
-          superclass&.const_type? && superclass.const_name == option("BaseClass")
+          superclass&.const_type? && base_classes.include?(superclass.const_name)
         end
+
+        # `BaseClass` is one name or a list of names; the async and the sync subscriber base both count.
+        def base_classes = Array(option("BaseClass"))
+
+        def base_names = base_classes.map { |base| "`#{base}`" }.join(" or ")
 
         def enclosing_path(node)
           node.each_ancestor(:class, :module).to_a.reverse.reduce([]) do |path, scope|
