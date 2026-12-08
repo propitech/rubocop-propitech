@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.15.0]
+
+- Make `Propitech/SubscriberShape` check one folder, `app/subscribers`, with
+  `DomainEvents::AsyncSubscriber` and `DomainEvents::SyncSubscriber` as its
+  two bases. The `Directory` default changes from `app/jobs` to
+  `app/subscribers`, and the `BaseClass` default from `DomainEvents::Subscriber`
+  and `DomainEvents::SyncSubscriber` to `DomainEvents::AsyncSubscriber` and
+  `DomainEvents::SyncSubscriber`. A file under `packs/<pack>/app/subscribers/`
+  matches with no pack glob. A subscriber inherits one of the two bases
+  directly; a class that inherits a subclass of a base is not seen as a
+  subscriber. The name, no-publish and own-domain-command checks are
+  unchanged for both bases, and the placement message now names
+  `app/subscribers/<domain>/<reaction>_subscriber.rb`. An app that has not
+  renamed its base class or moved its subscribers sets `BaseClass` and
+  `Directory` itself, for example `BaseClass: [DomainEvents::Subscriber,
+  DomainEvents::SyncSubscriber]` and `Directory: app/jobs`.
+
 ## [0.14.1]
 
 - Teach `Propitech/StyleReadInSystemSpec` to read a script that a `let` or

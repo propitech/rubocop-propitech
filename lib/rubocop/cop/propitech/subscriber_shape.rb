@@ -5,13 +5,15 @@ module RuboCop
     module Propitech
       # Keeps each event subscriber in its reacting domain, running only that domain's commands.
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
-      # @example BaseClass: [DomainEvents::Subscriber, DomainEvents::SyncSubscriber], Directory: app/jobs (defaults)
-      #   # bad, in app/jobs/authorization_disconnect_subscriber.rb
-      #   class AuthorizationDisconnectSubscriber < DomainEvents::Subscriber; end
+      # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly; a class
+      # that inherits a subclass of one of them is not seen as a subscriber.
+      # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
+      #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
+      #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end
       #
-      #   # bad, in app/jobs/plans/broadcast_catalogue_subscriber.rb
+      #   # bad, in app/subscribers/plans/broadcast_catalogue_subscriber.rb
       #   module Plans
-      #     class BroadcastCatalogueSubscriber < DomainEvents::Subscriber
+      #     class BroadcastCatalogueSubscriber < DomainEvents::AsyncSubscriber
       #       def handle(event)
       #         Commands::Invoices::Create.call(school: event.data.fetch(:school_id))
       #         DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
@@ -19,9 +21,9 @@ module RuboCop
       #     end
       #   end
       #
-      #   # good, in app/jobs/plans/broadcast_catalogue_subscriber.rb
+      #   # good, in app/subscribers/plans/broadcast_catalogue_subscriber.rb
       #   module Plans
-      #     class BroadcastCatalogueSubscriber < DomainEvents::Subscriber
+      #     class BroadcastCatalogueSubscriber < DomainEvents::AsyncSubscriber
       #       def handle(event)
       #         Commands::Plans::RedrawCatalogue.call(run_id: event.data.fetch(:run_id))
       #       end
@@ -40,8 +42,8 @@ module RuboCop
                       "a saga (docs/events.md Rules 3 and 4)."
 
         DEFAULTS = {
-          "BaseClass" => %w[DomainEvents::Subscriber DomainEvents::SyncSubscriber],
-          "Directory" => "app/jobs",
+          "BaseClass" => %w[DomainEvents::AsyncSubscriber DomainEvents::SyncSubscriber],
+          "Directory" => "app/subscribers",
           "NameSuffix" => "Subscriber",
           "CommandsNamespace" => "Commands",
           "EventNamespace" => "DomainEvents",

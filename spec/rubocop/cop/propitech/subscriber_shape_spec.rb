@@ -4,12 +4,12 @@ require "spec_helper"
 require "rubocop/propitech/plugin"
 
 RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
-  def place_message(name, directory: "app/jobs")
+  def place_message(name, directory: "app/subscribers")
     format(described_class::MSG_PLACE, name: name, suffix: "Subscriber", directory: directory,
                                        file_suffix: "subscriber")
   end
 
-  def base_message(name, base: "`DomainEvents::Subscriber` or `DomainEvents::SyncSubscriber`")
+  def base_message(name, base: "`DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber`")
     format(described_class::MSG_BASE, name: name, base: base)
   end
 
@@ -24,9 +24,9 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
 
   context "with the place of a subscriber" do
     it "passes a subscriber in its domain module at the generator's path" do
-      expect_no_offenses(<<~RUBY, "app/jobs/plans/broadcast_catalogue_subscriber.rb")
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/broadcast_catalogue_subscriber.rb")
         module Plans
-          class BroadcastCatalogueSubscriber < DomainEvents::Subscriber
+          class BroadcastCatalogueSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               Commands::Plans::RedrawCatalogue.call(run_id: event.data.fetch(:run_id))
             end
@@ -36,24 +36,24 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
 
     it "passes a compact name and an absolute base class" do
-      expect_no_offenses(<<~RUBY, "app/jobs/platform_billing/settle_invoice_subscriber.rb")
-        class PlatformBilling::SettleInvoiceSubscriber < ::DomainEvents::Subscriber; end
+      expect_no_offenses(<<~RUBY, "app/subscribers/platform_billing/settle_invoice_subscriber.rb")
+        class PlatformBilling::SettleInvoiceSubscriber < ::DomainEvents::AsyncSubscriber; end
       RUBY
     end
 
     it "flags a subscriber in no domain module" do
-      expect_offense(<<~RUBY, "app/jobs/authorization_disconnect_subscriber.rb")
-        class AuthorizationDisconnectSubscriber < DomainEvents::Subscriber
+      expect_offense(<<~RUBY, "app/subscribers/authorization_disconnect_subscriber.rb")
+        class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{place_message("AuthorizationDisconnectSubscriber")}
         end
       RUBY
     end
 
     it "flags a subscriber nested one module too deep" do
-      expect_offense(<<~RUBY, "app/jobs/plans/catalogue/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/subscribers/plans/catalogue/redraw_subscriber.rb")
         module Plans
           module Catalogue
-            class RedrawSubscriber < DomainEvents::Subscriber; end
+            class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
                   ^^^^^^^^^^^^^^^^ #{place_message("Plans::Catalogue::RedrawSubscriber")}
           end
         end
@@ -61,9 +61,9 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
 
     it "flags a subscriber whose name lacks the suffix" do
-      expect_offense(<<~RUBY, "app/jobs/plans/redraw.rb")
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw.rb")
         module Plans
-          class Redraw < DomainEvents::Subscriber; end
+          class Redraw < DomainEvents::AsyncSubscriber; end
                 ^^^^^^ #{place_message("Plans::Redraw")}
         end
       RUBY
@@ -72,16 +72,16 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "flags a subscriber outside the subscribers directory" do
       expect_offense(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber; end
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
                 ^^^^^^^^^^^^^^^^ #{place_message("Plans::RedrawSubscriber")}
         end
       RUBY
     end
 
     it "flags a subscriber whose file does not match its name" do
-      expect_offense(<<~RUBY, "app/jobs/bookings/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/subscribers/bookings/redraw_subscriber.rb")
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber; end
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
                 ^^^^^^^^^^^^^^^^ #{place_message("Plans::RedrawSubscriber")}
         end
       RUBY
@@ -90,7 +90,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "checks only the name when the source has no file" do
       expect_no_offenses(<<~RUBY)
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber; end
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
         end
       RUBY
     end
@@ -106,7 +106,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
 
   context "with the base class of a subscriber" do
     it "passes a synchronous subscriber inheriting DomainEvents::SyncSubscriber" do
-      expect_no_offenses(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < DomainEvents::SyncSubscriber
             def handle(event)
@@ -118,7 +118,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
 
     it "applies the body checks to a synchronous subscriber" do
-      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < DomainEvents::SyncSubscriber
             def handle(event)
@@ -130,17 +130,71 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
-    it "flags a base class that only resembles an accepted one" do
-      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+    it "flags the retired DomainEvents::Subscriber base, which the default no longer accepts" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module Plans
-          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
-                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+          class RedrawSubscriber < DomainEvents::Subscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "passes an asynchronous subscriber inheriting DomainEvents::AsyncSubscriber" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber
+            def handle(event)
+              Commands::Plans::Redraw.call(run_id: event.data.fetch(:run_id))
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not see a class that inherits a subclass of a base as a subscriber" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < ApplicationSubscriber
+                                   ^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "passes a subclass of a base outside the subscribers directory" do
+      expect_no_offenses(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < ApplicationSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "matches a subscribers folder of a pack with no pack glob" do
+      expect_no_offenses(<<~RUBY, "packs/billing/app/subscribers/billing/settle_subscriber.rb")
+        module Billing
+          class SettleSubscriber < DomainEvents::SyncSubscriber; end
+        end
+      RUBY
+    end
+
+    it "flags a subscriber in the old jobs folder" do
+      expect_offense(<<~RUBY, "app/jobs/plans/old_subscriber.rb")
+        module Plans
+          class OldSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^ #{place_message("Plans::OldSubscriber")}
         end
       RUBY
     end
 
     it "flags a class named and placed as a subscriber with another base class" do
-      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < ApplicationJob; end
                                    ^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
@@ -149,7 +203,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
 
     it "flags a class named and placed as a subscriber with no base class" do
-      expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         class Plans::RedrawSubscriber; end
               ^^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
       RUBY
@@ -162,7 +216,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
 
     it "passes a job in the subscribers directory that is not named as a subscriber" do
-      expect_no_offenses(<<~RUBY, "app/jobs/plans/broadcast_catalogue_job.rb")
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/broadcast_catalogue_job.rb")
         module Plans
           class BroadcastCatalogueJob < ApplicationJob; end
         end
@@ -174,7 +228,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "flags a publish through the publisher" do
       expect_offense(<<~RUBY)
         module Notifications
-          class BookingConfirmationSubscriber < DomainEvents::Subscriber
+          class BookingConfirmationSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               DomainEvents::Publisher.new.publish(DomainEvents::Notification::Sent, data: {})
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("Notifications::BookingConfirmationSubscriber")}
@@ -187,7 +241,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "flags a publish through a domain's own publisher" do
       expect_offense(<<~RUBY)
         module Notifications
-          class BookingConfirmationSubscriber < DomainEvents::Subscriber
+          class BookingConfirmationSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               Notifications::EventPublisher.new(actor: nil).publish(event_class, data: {})
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("Notifications::BookingConfirmationSubscriber")}
@@ -200,7 +254,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "flags a publish of an event class through a held publisher" do
       expect_offense(<<~RUBY)
         module Notifications
-          class BookingConfirmationSubscriber < DomainEvents::Subscriber
+          class BookingConfirmationSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               publisher&.publish(DomainEvents::Notification::Sent, data: {})
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("Notifications::BookingConfirmationSubscriber")}
@@ -227,7 +281,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "passes a publish-named call that is no event" do
       expect_no_offenses(<<~RUBY)
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               channel.publish(:redraw, event.data)
             end
@@ -241,7 +295,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "flags a command of another domain" do
       expect_offense(<<~RUBY)
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               Commands::Invoices::Create.call(school_id: event.data.fetch(:school_id))
               ^^^^^^^^^^^^^^^^^^^^^^^^^^ #{foreign_message("Commands::Invoices::Create", "Plans::RedrawSubscriber", "Plans", "Invoices")}
@@ -253,7 +307,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
 
     it "flags an absolute reference to a command of another domain" do
       expect_offense(<<~RUBY)
-        class Plans::RedrawSubscriber < DomainEvents::Subscriber
+        class Plans::RedrawSubscriber < DomainEvents::AsyncSubscriber
           def handle(event)
             ::Commands::Invoices::Create.call
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{foreign_message("Commands::Invoices::Create", "Plans::RedrawSubscriber", "Plans", "Invoices")}
@@ -265,7 +319,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "passes a command of its own domain" do
       expect_no_offenses(<<~RUBY)
         module Bookings
-          class ReleaseHoldSubscriber < DomainEvents::Subscriber
+          class ReleaseHoldSubscriber < DomainEvents::AsyncSubscriber
             def handle(event)
               Commands::Bookings::ReleaseHold.call(booking_id: event.data.fetch(:booking_id))
             end
@@ -277,7 +331,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "passes a shared constant directly under the commands namespace" do
       expect_no_offenses(<<~RUBY)
         module Plans
-          class RedrawSubscriber < DomainEvents::Subscriber
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber
             include Commands::AdminActor
           end
         end
@@ -303,13 +357,13 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     let(:cop_config) do
       {
         "BaseClass" => "Events::Handler",
-        "Directory" => "app/subscribers",
+        "Directory" => "app/handlers",
         "CommandsNamespace" => "Operations"
       }
     end
 
     it "follows the configured base class, directory and commands namespace" do
-      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+      expect_offense(<<~RUBY, "app/handlers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < Events::Handler
             def handle(event)
@@ -325,7 +379,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     it "accepts a list of base classes in BaseClass" do
       cop_config["BaseClass"] = %w[Events::Handler Events::SyncHandler]
 
-      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+      expect_no_offenses(<<~RUBY, "app/handlers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < Events::SyncHandler; end
         end
@@ -336,7 +390,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       expect_offense(<<~RUBY, "app/jobs/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < Events::Handler; end
-                ^^^^^^^^^^^^^^^^ #{place_message("Plans::RedrawSubscriber", directory: "app/subscribers")}
+                ^^^^^^^^^^^^^^^^ #{place_message("Plans::RedrawSubscriber", directory: "app/handlers")}
         end
       RUBY
     end
