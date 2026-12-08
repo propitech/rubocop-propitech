@@ -159,15 +159,17 @@ end
 
 Keeps each event subscriber in the domain that reacts, as Rules 3 and 4 of
 movely's `docs/events.md` ask. A subscriber is a class declared with
-`DomainEvents::Subscriber` (async) or `DomainEvents::SyncSubscriber` (it runs
-inside the publisher's transaction) as its base class; every check below
-applies to both. The cop flags:
+`DomainEvents::AsyncSubscriber` (async) or `DomainEvents::SyncSubscriber` (it
+runs inside the publisher's transaction) as its base class; every check below
+applies to both. A subscriber inherits one of the two bases directly: a class
+that inherits a subclass of a base is not seen as a subscriber. The cop
+checks one folder, `app/subscribers` by default, and a file under
+`packs/<pack>/app/subscribers/` matches with no pack glob. The cop flags:
 
 - a subscriber that is not named `<Domain>::<Reaction>Subscriber`, or whose
-  file is not `app/jobs/<domain>/<reaction>_subscriber.rb`, the path movely's
-  `event_subscriber` generator writes;
-- a class named `...Subscriber` in a file under `app/jobs/` that does not
-  inherit `DomainEvents::Subscriber` or `DomainEvents::SyncSubscriber`;
+  file is not `app/subscribers/<domain>/<reaction>_subscriber.rb`;
+- a class named `...Subscriber` in a file under `app/subscribers/` that does
+  not inherit `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber`;
 - a `publish` call inside a subscriber whose first argument is a
   `DomainEvents::...` class, or whose receiver names a class ending in
   `Publisher` (`DomainEvents::Publisher`, `Bookings::EventPublisher`): chain
@@ -182,12 +184,13 @@ call `Commands::Plans::...` and no other command. A subscriber in no domain
 module gets the place offence only. Only `class` declarations are checked; a
 subscriber built with `Class.new` in a spec is not, and neither is the
 subscription line in `config/initializers/domain_events.rb`, where the app
-already refuses a class that is not a `DomainEvents::Subscriber`.
+already refuses a class that is not a `DomainEvents::AsyncSubscriber` or a
+`DomainEvents::SyncSubscriber`.
 
 ```ruby
-# bad, in app/jobs/plans/redraw_subscriber.rb
+# bad, in app/subscribers/plans/redraw_subscriber.rb
 module Plans
-  class RedrawSubscriber < DomainEvents::Subscriber
+  class RedrawSubscriber < DomainEvents::AsyncSubscriber
     def handle(event)
       Commands::Invoices::Create.call(school_id: event.data.fetch(:school_id))
       DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
@@ -195,9 +198,9 @@ module Plans
   end
 end
 
-# good, in app/jobs/plans/redraw_subscriber.rb
+# good, in app/subscribers/plans/redraw_subscriber.rb
 module Plans
-  class RedrawSubscriber < DomainEvents::Subscriber
+  class RedrawSubscriber < DomainEvents::AsyncSubscriber
     def handle(event)
       Commands::Plans::RedrawCatalogue.call(run_id: event.data.fetch(:run_id))
     end
@@ -610,11 +613,13 @@ and `BaseClass` name where the app's events live, and `PastParticiples`,
 changes its word lists.
 
 `Propitech/SubscriberShape` ships enabled and runs under plain `rubocop`.
-`BaseClass` (one name or a list, defaulting to `DomainEvents::Subscriber` and
-`DomainEvents::SyncSubscriber`), `Directory` and `NameSuffix` name the app's
-subscriber bases and where subscribers live, `CommandsNamespace` the module
-that holds each domain's commands, and `EventNamespace`, `Publisher` and
-`PublishMethods` the publish call it treats as a chain.
+`BaseClass` (one name or a list, defaulting to `DomainEvents::AsyncSubscriber`
+and `DomainEvents::SyncSubscriber`), `Directory` (defaulting to
+`app/subscribers`) and `NameSuffix` name the app's subscriber bases and where
+subscribers live; an app that still inherits `DomainEvents::Subscriber` sets
+`BaseClass` itself. `CommandsNamespace` names the module that holds each
+domain's commands, and `EventNamespace`, `Publisher` and `PublishMethods` the
+publish call it treats as a chain.
 
 `Propitech/FormSignInOutsideAllowList`, `Propitech/AuditTagOnExampleGroup`,
 `Propitech/StyleReadInSystemSpec` and `Propitech/FileOutsideAllowList` ship

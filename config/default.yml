@@ -93,9 +93,9 @@ Propitech/SubscriberShape:
   Enabled: true
   VersionAdded: '0.8.0'
   BaseClass:
-    - 'DomainEvents::Subscriber'
+    - 'DomainEvents::AsyncSubscriber'
     - 'DomainEvents::SyncSubscriber'
-  Directory: 'app/jobs'
+  Directory: 'app/subscribers'
   NameSuffix: 'Subscriber'
   CommandsNamespace: 'Commands'
   EventNamespace: 'DomainEvents'
