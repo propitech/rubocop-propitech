@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "constant_paths"
+
 module RuboCop
   module Cop
     module Propitech
@@ -30,7 +32,9 @@ module RuboCop
       #       end
       #     end
       #   end
-      class SubscriberShape < Base # rubocop:disable Metrics/ClassLength -- DEBT(MOV-3313): `nest` and `absolute?` are copied from EventName; a shared mixin follow-up clears this
+      class SubscriberShape < Base
+        include ConstantPaths
+
         MSG_PLACE = "Declare subscriber `%<name>s` as `<Domain>::<Reaction>%<suffix>s` in " \
                     "`%<directory>s/<domain>/<reaction>_%<file_suffix>s.rb`: a subscriber belongs to the " \
                     "reacting domain (docs/events.md Rule 3)."
@@ -139,7 +143,7 @@ module RuboCop
         def base_named?(base, superclass, crefs)
           name = superclass.const_name
           *namespace, short = base.split("::")
-          name == base || (name == short && !absolute?(superclass) && crefs.include?(namespace))
+          name == base || (name == short && !superclass.absolute? && crefs.include?(namespace))
         end
 
         # A subscriber named for a base's own namespace (`DomainEvents`) sits in no reacting domain.
@@ -151,23 +155,6 @@ module RuboCop
         def base_classes = Array(option("BaseClass"))
 
         def base_names = base_classes.map { |base| "`#{base}`" }.join(" or ")
-
-        # The full path of each class or module around the node, outermost first.
-        def enclosing_crefs(node)
-          node.each_ancestor(:class, :module).to_a.reverse.each_with_object([]) do |scope, crefs|
-            crefs << nest(crefs.last || [], scope.identifier)
-          end
-        end
-
-        def nest(outer, const)
-          segments = const.const_name.split("::")
-          absolute?(const) ? segments : outer + segments
-        end
-
-        def absolute?(const)
-          const = const.namespace while const.namespace&.const_type?
-          const.namespace&.cbase_type? || false
-        end
 
         # Splits a constant name the way ActiveSupport's `underscore` does.
         def underscore(name)

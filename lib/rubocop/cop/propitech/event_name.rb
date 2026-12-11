@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "constant_paths"
+
 module RuboCop
   module Cop
     module Propitech
@@ -22,6 +24,8 @@ module RuboCop
       #     end
       #   end
       class EventName < Base
+        include ConstantPaths
+
         MSG_PLACE = "Declare `%<name>s` at `%<namespace>s::<Domain>::<Fact>`; that place is its " \
                     "`<domain>.<fact>` name (docs/events.md Rule 2)."
         MSG_TENSE = "Name the fact of `%<name>s` in the past tense (booked, not book): an event states " \
@@ -57,29 +61,12 @@ module RuboCop
           add_offense(range, message: format(message, name: path.join("::"), namespace: namespace))
         end
 
-        # The full path of each class or module around the node, outermost first.
-        def enclosing_crefs(node)
-          node.each_ancestor(:class, :module).to_a.reverse.each_with_object([]) do |scope, crefs|
-            crefs << nest(crefs.last || [], scope.identifier)
-          end
-        end
-
-        def nest(outer, const)
-          segments = const.const_name.split("::")
-          absolute?(const) ? segments : outer + segments
-        end
-
-        def absolute?(const)
-          const = const.namespace while const.namespace&.const_type?
-          const.namespace&.cbase_type? || false
-        end
-
         # A bare base class name resolves to the namespace's own only from a scope that is the namespace.
         def event_base?(superclass, crefs)
           name = superclass.const_name
           return true if name == "#{namespace}::#{base_class}"
 
-          name == base_class && !absolute?(superclass) && crefs.include?([namespace])
+          name == base_class && !superclass.absolute? && crefs.include?([namespace])
         end
 
         def past_tense?(fact)
