@@ -34,7 +34,7 @@ module RuboCop
         MSG_PLACE = "Declare subscriber `%<name>s` as `<Domain>::<Reaction>%<suffix>s` in " \
                     "`%<directory>s/<domain>/<reaction>_%<file_suffix>s.rb`: a subscriber belongs to the " \
                     "reacting domain (docs/events.md Rule 3)."
-        MSG_BASE = "Make `%<name>s` inherit %<base>s: a class named and placed as a subscriber is one " \
+        MSG_BASE = "Make `%<name>s` inherit %<base>s directly: a class named and placed as a subscriber is one " \
                    "(docs/events.md Rule 3)."
         MSG_CHAIN = "Do not publish an event from subscriber `%<name>s`: chain depth is one, so a second hop " \
                     "is a saga planned in its own ticket (docs/events.md Rule 4)."
