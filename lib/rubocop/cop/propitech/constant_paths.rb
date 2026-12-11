@@ -3,8 +3,8 @@
 module RuboCop
   module Cop
     module Propitech
-      # Works out the full path of a class or module from the scopes around it, for `EventName` and
-      # `SubscriberShape`. It needs nothing from the including cop.
+      # Works out the full path of a class or module from the scopes around it, and splits a constant name into
+      # words, for `EventName` and `SubscriberShape`. It needs nothing from the including cop.
       module ConstantPaths
         private
 
@@ -19,6 +19,11 @@ module RuboCop
         def nest(outer, const)
           segments = const.const_name.split("::")
           const.absolute? ? segments : outer + segments
+        end
+
+        # Splits a constant name into lowercase words joined by `_`, the way ActiveSupport's `underscore` does.
+        def underscore(name)
+          name.gsub(/([A-Z\d]+)([A-Z][a-z])/, '\1_\2').gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
         end
       end
     end

@@ -87,6 +87,14 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
+    it "passes a subscriber whose name holds an acronym at its underscored path" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/imports/import_csv_subscriber.rb")
+        module Imports
+          class ImportCSVSubscriber < DomainEvents::AsyncSubscriber; end
+        end
+      RUBY
+    end
+
     it "checks only the name when the source has no file" do
       expect_no_offenses(<<~RUBY)
         module Plans

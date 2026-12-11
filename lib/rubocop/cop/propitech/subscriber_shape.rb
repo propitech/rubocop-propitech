@@ -156,11 +156,6 @@ module RuboCop
 
         def base_names = base_classes.map { |base| "`#{base}`" }.join(" or ")
 
-        # Splits a constant name the way ActiveSupport's `underscore` does.
-        def underscore(name)
-          name.gsub(/([A-Z\d]+)([A-Z][a-z])/, '\1_\2').gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase
-        end
-
         def option(key)
           cop_config.fetch(key, DEFAULTS.fetch(key))
         end
