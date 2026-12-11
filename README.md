@@ -136,7 +136,11 @@ from `PastParticiples` (`paid`, `sent`, `drawn` and others), optionally after
 a prefix from `ParticiplePrefixes` (`overpaid`, `withdrawn`), except a word
 listed in `NotPastTense` (`need`, `feed`, `seed` and others). A name the
 generator accepts is never an offence. Only `class` declarations are checked;
-an event class built with `Class.new` in a spec is not.
+an event class built with `Class.new` in a spec is not. A `self` root
+(`class self::Booked`) is read as the scope around the class, as Ruby does
+inside a class or module (at the top level Ruby refuses it, and the cop reads
+a top-level class); a class or an enclosing module under any other root that
+is not a constant (`foo::Booked`) is skipped, since its path is unknown.
 
 ```ruby
 # bad
@@ -172,7 +176,11 @@ DomainEvents::Plans`, `class DomainEvents::X < AsyncSubscriber` and
 `::AsyncSubscriber` are not. The namespace comes from each `BaseClass` entry,
 so with `BaseClass: Events::Handler` a bare `Handler` counts inside `module
 Events`. A class whose superclass only shares the last name segment
-(`Other::AsyncSubscriber`) is not a subscriber.
+(`Other::AsyncSubscriber`) is not a subscriber. A `self` root
+(`class self::X`) is read as the scope around the class, as Ruby does inside a
+class or module (at the top level Ruby refuses it, and the cop reads a
+top-level class); a class or an enclosing module under any other root that is
+not a constant (`foo::X`) is skipped, since its path is unknown.
 
 A class that inherits a project-defined intermediate base (an
 `ApplicationSubscriber` that itself inherits `DomainEvents::AsyncSubscriber`)

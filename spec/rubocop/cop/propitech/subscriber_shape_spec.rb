@@ -554,6 +554,116 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
   end
 
+  context "with a namespace that is not a constant" do
+    it "passes a self root at the generator's path" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+        end
+      RUBY
+    end
+
+    it "names a self root in the place message" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw.rb")
+        module Plans
+          class self::Redraw < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^ #{place_message("Plans::Redraw")}
+        end
+      RUBY
+    end
+
+    it "reads a self root on an enclosing module" do
+      expect_offense(<<~RUBY, "app/subscribers/billing/plans/redraw_subscriber.rb")
+        module Billing
+          module self::Plans
+            class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+                  ^^^^^^^^^^^^^^^^ #{place_message("Billing::Plans::RedrawSubscriber")}
+          end
+        end
+      RUBY
+    end
+
+    it "names a top-level class with a self root without a leading separator" do
+      expect_offense(<<~RUBY, "app/subscribers/redraw_subscriber.rb")
+        class self::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+              ^^^^^^^^^^^^^^^^^^^^^^ #{place_message("RedrawSubscriber")}
+      RUBY
+    end
+
+    it "names a self root in the base message" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::RedrawSubscriber < ApplicationJob; end
+                                         ^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "names a self root in the chain message" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::RedrawSubscriber < DomainEvents::AsyncSubscriber
+            def handle(event)
+              DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("Plans::RedrawSubscriber")}
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "names a self root in the foreign command message" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::RedrawSubscriber < DomainEvents::AsyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call(school_id: 1)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^ #{foreign_message("Commands::Invoices::Create", "Plans::RedrawSubscriber", "Plans", "Invoices")}
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "skips a class under a root that is not a constant" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class foo::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+          class @x::OtherSubscriber < ApplicationJob; end
+        end
+      RUBY
+    end
+
+    it "skips a class whose non-constant root is more than one segment above it" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class foo::Billing::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+        end
+      RUBY
+    end
+
+    it "reads a self root more than one segment above the class" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::Billing::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{place_message("Plans::Billing::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "skips a class inside a module under a root that is not a constant" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module foo::Plans
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call(school_id: 1)
+            end
+          end
+        end
+      RUBY
+    end
+  end
+
   context "with other options" do
     let(:cop_config) do
       {

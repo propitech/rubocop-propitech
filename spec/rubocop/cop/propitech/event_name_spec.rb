@@ -204,6 +204,92 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
     RUBY
   end
 
+  context "with a namespace that is not a constant" do
+    it "names a self root as the scope around it and flags the place" do
+      expect_offense(<<~RUBY)
+        module DomainEvents
+          class self::Booked < Event; end
+                ^^^^^^^^^^^^ #{place_message("DomainEvents::Booked")}
+        end
+      RUBY
+    end
+
+    it "names a self root in the tense message without an empty segment" do
+      expect_offense(<<~RUBY)
+        module DomainEvents
+          module Booking
+            class self::Book < Event; end
+                        ^^^^ #{tense_message("DomainEvents::Booking::Book")}
+          end
+        end
+      RUBY
+    end
+
+    it "allows a self root that names a place and a past-tense fact" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          module Booking
+            class self::Booked < Event; end
+          end
+        end
+      RUBY
+    end
+
+    it "reads a self root on an enclosing module" do
+      expect_offense(<<~RUBY)
+        module DomainEvents
+          module self::Booking
+            class Book < Event; end
+                  ^^^^ #{tense_message("DomainEvents::Booking::Book")}
+            class Booked < Event; end
+          end
+        end
+      RUBY
+    end
+
+    it "names a top-level class with a self root without a leading separator" do
+      expect_offense(<<~RUBY)
+        class self::Booked < DomainEvents::Event; end
+              ^^^^^^^^^^^^ #{place_message("Booked")}
+      RUBY
+    end
+
+    it "skips a class under a root that is not a constant" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class foo::Booked < Event; end
+          class @x::Book < Event; end
+        end
+      RUBY
+    end
+
+    it "skips a class whose non-constant root is more than one segment above it" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class foo::Booking::Book < Event; end
+        end
+      RUBY
+    end
+
+    it "reads a self root more than one segment above the class" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class self::Booking::Booked < Event; end
+        end
+      RUBY
+    end
+
+    it "skips a class inside a module under a root that is not a constant" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          module foo::Booking
+            class Book < Event; end
+          end
+        end
+      RUBY
+    end
+  end
+
   context "with the options overridden" do
     let(:cop_config) do
       {
