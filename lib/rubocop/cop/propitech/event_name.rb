@@ -7,6 +7,9 @@ module RuboCop
     module Propitech
       # Names each domain event `<domain>.<fact>` by its place, with the fact in the past tense.
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rule 2 of docs/events.md
+      # A `self` root (`class self::Booked`) is read as the scope around the class, as Ruby does. A class or an
+      # enclosing module under any other root that is not a constant (`foo::Booked`) is skipped on purpose: its
+      # path is unknown.
       # @example Namespace: DomainEvents, BaseClass: Event (defaults)
       #   # bad
       #   module DomainEvents
@@ -41,10 +44,10 @@ module RuboCop
         def on_class(node)
           return unless node.parent_class&.const_type?
 
-          crefs = enclosing_crefs(node)
-          return unless event_base?(node.parent_class, crefs)
+          crefs, path = class_path(node)
+          return unless path && event_base?(node.parent_class, crefs)
 
-          check(node.identifier, nest(crefs.last || [], node.identifier))
+          check(node.identifier, path)
         end
 
         private

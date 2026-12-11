@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.16.1]
+
+- Make `Propitech/EventName` and `Propitech/SubscriberShape` read a class or
+  an enclosing module written with a `self` root. `class self::Booked` inside
+  `module DomainEvents` is `DomainEvents::Booked`, as in Ruby, so it gets the
+  offense that name earns; before, the path held an empty segment and a
+  message named `DomainEvents::::Booked`. A class or an enclosing module under
+  any other root that is not a constant (`foo::Booked`, `@x::Booked`) is now
+  skipped, since its path is unknown. A consumer's bump can therefore raise an
+  offense on a `self::` class that was reported under a wrong name or passed
+  unread, and drop one on a class under another dynamic root.
+
 ## [0.16.0]
 
 - Make `Propitech/SubscriberShape` recognise a subscriber base written

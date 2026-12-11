@@ -9,7 +9,9 @@ module RuboCop
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
       # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
       # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`). A class that inherits a
-      # subclass of one of them is not checked as a subscriber: the cop sees one file at a time.
+      # subclass of one of them is not checked as a subscriber: the cop sees one file at a time. A `self` root
+      # (`class self::X`) is read as the scope around the class, as Ruby does. A class or an enclosing module under
+      # any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
       # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
       #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end
@@ -57,8 +59,9 @@ module RuboCop
         }.freeze
 
         def on_class(node)
-          crefs = enclosing_crefs(node)
-          path = nest(crefs.last || [], node.identifier)
+          crefs, path = class_path(node)
+          return unless path
+
           if subscriber_base?(node.parent_class, crefs)
             check_place(node, path)
             check_body(node, path)

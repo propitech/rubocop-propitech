@@ -8,16 +8,34 @@ module RuboCop
       module ConstantPaths
         private
 
-        # The full path of each class or module around the node, outermost first.
+        # The full path of each class or module around the node, outermost first; nil when any of them is written
+        # under a root the cop cannot read (see `nest`), so an unknown scope never reads as the top level.
         def enclosing_crefs(node)
-          node.each_ancestor(:class, :module).to_a.reverse.each_with_object([]) do |scope, crefs|
-            crefs << nest(crefs.last || [], scope.identifier)
+          crefs = []
+          node.each_ancestor(:class, :module).to_a.reverse_each do |scope|
+            path = nest(crefs.last || [], scope.identifier)
+            return nil unless path
+
+            crefs << path
           end
+          crefs
+        end
+
+        # The scopes around a class and its own full path, as `[crefs, path]`; nil when either is unknown.
+        def class_path(node)
+          crefs = enclosing_crefs(node)
+          path = nest(crefs.last || [], node.identifier) if crefs
+          [crefs, path] if path
         end
 
         # The path a constant name has when written inside the scope `outer`; a leading `::` ignores the scope.
+        # A `self` root (`self::Booked`) is the scope `outer`, as in Ruby. Any other root that is not a constant
+        # (`foo::Booked`, `@x::Booked`) has no known value: the path is nil.
         def nest(outer, const)
-          segments = const.const_name.split("::")
+          root = const.each_path.first
+          return unless root.nil? || root.const_type? || root.cbase_type? || root.self_type?
+
+          segments = const.const_name.split("::").reject(&:empty?)
           const.absolute? ? segments : outer + segments
         end
 
