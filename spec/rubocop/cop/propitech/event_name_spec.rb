@@ -24,6 +24,26 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
     RUBY
   end
 
+  it "flags a present-tense fact written as a compact relative name inside the namespace" do
+    expect_offense(<<~RUBY)
+      module DomainEvents
+        class Booking::Book < Event; end
+                       ^^^^ #{tense_message("DomainEvents::Booking::Book")}
+      end
+    RUBY
+  end
+
+  it "flags a present-tense fact in a class nested inside a class" do
+    expect_offense(<<~RUBY)
+      module DomainEvents
+        class Booking
+          class Book < Event; end
+                ^^^^ #{tense_message("DomainEvents::Booking::Book")}
+        end
+      end
+    RUBY
+  end
+
   it "flags an instruction named as an event" do
     expect_offense(<<~RUBY)
       module DomainEvents
