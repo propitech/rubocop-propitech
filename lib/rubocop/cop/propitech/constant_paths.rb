@@ -29,7 +29,8 @@ module RuboCop
         end
 
         # The path a constant name has when written inside the scope `outer`; a leading `::` ignores the scope.
-        # A `self` root (`self::Booked`) is the scope `outer`, as in Ruby. Any other root that is not a constant
+        # A `self` root (`self::Booked`) is the scope `outer`, as in Ruby inside a class or module (at the top
+        # level Ruby refuses it; the path is then the top-level one). Any other root that is not a constant
         # (`foo::Booked`, `@x::Booked`) has no known value: the path is nil.
         def nest(outer, const)
           root = const.each_path.first

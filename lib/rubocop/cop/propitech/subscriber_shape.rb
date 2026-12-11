@@ -10,8 +10,9 @@ module RuboCop
       # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
       # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`). A class that inherits a
       # subclass of one of them is not checked as a subscriber: the cop sees one file at a time. A `self` root
-      # (`class self::X`) is read as the scope around the class, as Ruby does. A class or an enclosing module under
-      # any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
+      # (`class self::X`) is read as the scope around the class, as Ruby does inside a class or
+      # module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
+      # module under any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
       # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
       #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end

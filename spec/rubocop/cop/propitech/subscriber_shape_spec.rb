@@ -634,6 +634,23 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
+    it "skips a class whose non-constant root is more than one segment above it" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class foo::Billing::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+        end
+      RUBY
+    end
+
+    it "reads a self root more than one segment above the class" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class self::Billing::RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{place_message("Plans::Billing::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
     it "skips a class inside a module under a root that is not a constant" do
       expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module foo::Plans

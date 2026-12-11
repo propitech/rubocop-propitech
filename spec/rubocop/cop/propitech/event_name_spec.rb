@@ -263,6 +263,22 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
       RUBY
     end
 
+    it "skips a class whose non-constant root is more than one segment above it" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class foo::Booking::Book < Event; end
+        end
+      RUBY
+    end
+
+    it "reads a self root more than one segment above the class" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class self::Booking::Booked < Event; end
+        end
+      RUBY
+    end
+
     it "skips a class inside a module under a root that is not a constant" do
       expect_no_offenses(<<~RUBY)
         module DomainEvents
