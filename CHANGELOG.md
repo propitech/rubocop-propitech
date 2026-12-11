@@ -12,8 +12,8 @@
   `Event` or `AsyncSubscriber`. One module below the namespace, in a compact
   `module DomainEvents::Booking`, or under a root that is not a constant
   (`foo::Event`) it is not the base, and the cop raises no error. At the top
-  level it reads as a top-level path: `self::Event` is not the base, while
-  `self::DomainEvents::Event` is. Before, none of these forms was recognised. A
+  level (where Ruby refuses it) it reads as a top-level path: `self::Event`
+  is not the base, while `self::DomainEvents::Event` is. Before, none of these forms was recognised. A
   consumer's bump can therefore raise offenses on a class that inherits a
   `self` superclass directly in the namespace.
 

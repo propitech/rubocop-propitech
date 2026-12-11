@@ -11,12 +11,12 @@ module RuboCop
       # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`) or as `self::AsyncSubscriber`.
       # A `self` superclass is the scope the class sits in, so it names a base only directly inside that base's
       # namespace: one module below it and in a compact module it is not a base, and nor is a root that is not a
-      # constant (`foo::AsyncSubscriber`). At the top level it reads as a top-level path: `self::AsyncSubscriber`
-      # is not a base, while `self::DomainEvents::AsyncSubscriber` is. A class that inherits a
-      # subclass of one of them is not checked as a subscriber: the cop sees one file at a time. A `self` root
-      # (`class self::X`) is read as the scope around the class, as Ruby does inside a class or module (at the
-      # top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing module under
-      # any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
+      # constant (`foo::AsyncSubscriber`). At the top level (where Ruby refuses it) it reads as a top-level path:
+      # `self::AsyncSubscriber` is not a base, while `self::DomainEvents::AsyncSubscriber` is. A class that
+      # inherits a subclass of one of them is not checked as a subscriber: the cop sees one file at a time.
+      # A `self` root (`class self::X`) is read as the scope around the class, as Ruby does inside a class or
+      # module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
+      # module under any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
       # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
       #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end

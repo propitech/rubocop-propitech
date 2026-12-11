@@ -13,8 +13,8 @@ module RuboCop
       # unknown. The base class is `DomainEvents::Event`, written in full, as `Event` inside `module
       # DomainEvents`, or as `self::Event` directly inside it. A `self` superclass is the scope the class sits
       # in, so it is the base only where that scope is the namespace: one module below it and in a compact
-      # module it is not, and nor is a root that is not a constant (`foo::Event`). At the top level it reads as a
-      # top-level path: `self::Event` is not the base, while `self::DomainEvents::Event` is.
+      # module it is not, and nor is a root that is not a constant (`foo::Event`). At the top level (where Ruby
+      # refuses it) it reads as a top-level path: `self::Event` is not the base, while `self::DomainEvents::Event` is.
       # @example Namespace: DomainEvents, BaseClass: Event (defaults)
       #   # bad
       #   module DomainEvents
