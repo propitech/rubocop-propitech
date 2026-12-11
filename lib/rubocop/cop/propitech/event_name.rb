@@ -85,7 +85,7 @@ module RuboCop
 
         # The last word of a constant name, split the way ActiveSupport's `underscore` splits it.
         def last_word(name)
-          name.gsub(/([A-Z\d]+)([A-Z][a-z])/, '\1_\2').gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase.split("_").last
+          underscore(name).split("_").last
         end
 
         def namespace

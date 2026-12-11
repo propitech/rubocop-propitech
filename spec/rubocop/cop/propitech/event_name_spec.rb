@@ -171,6 +171,18 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
     RUBY
   end
 
+  it "reads the participle after an acronym, as in PDFSent" do
+    expect_no_offenses(<<~RUBY)
+      class DomainEvents::Report::PDFSent < DomainEvents::Event; end
+    RUBY
+  end
+
+  it "reads the participle after a digit, as in Sync2Done" do
+    expect_no_offenses(<<~RUBY)
+      class DomainEvents::Report::Sync2Done < DomainEvents::Event; end
+    RUBY
+  end
+
   it "ignores a bare Event that resolves outside the namespace" do
     expect_no_offenses(<<~RUBY)
       module DomainEvents::Booking
