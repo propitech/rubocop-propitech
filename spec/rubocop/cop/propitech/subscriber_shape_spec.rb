@@ -664,6 +664,83 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
     end
   end
 
+  context "with a superclass written with a self root" do
+    it "checks a class directly in the namespace as an async subscriber" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < self::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "checks a class directly in the namespace as a sync subscriber" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < self::SyncSubscriber; end
+                ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "runs the body checks on it" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < self::AsyncSubscriber
+                ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::RedrawSubscriber")}
+            def handle(event)
+              DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("DomainEvents::RedrawSubscriber")}
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not read a self superclass one module below the namespace as a base" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/booking/redraw_subscriber.rb")
+        module DomainEvents
+          module Booking
+            class RedrawSubscriber < self::AsyncSubscriber; end
+                                     ^^^^^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::Booking::RedrawSubscriber")}
+          end
+        end
+      RUBY
+    end
+
+    it "does not read a self superclass in a compact module as a base" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/booking/redraw_subscriber.rb")
+        module DomainEvents::Booking
+          class RedrawSubscriber < self::SyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::Booking::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "does not read a top-level self superclass as a base" do
+      expect_offense(<<~RUBY, "app/subscribers/redraw_subscriber.rb")
+        class RedrawSubscriber < self::AsyncSubscriber; end
+                                 ^^^^^^^^^^^^^^^^^^^^^ #{base_message("RedrawSubscriber")}
+      RUBY
+    end
+
+    it "reads a top-level self superclass as a top-level path, so a full base path is the base" do
+      expect_offense(<<~RUBY, "app/subscribers/redraw_subscriber.rb")
+        class RedrawSubscriber < self::DomainEvents::AsyncSubscriber; end
+              ^^^^^^^^^^^^^^^^ #{place_message("RedrawSubscriber")}
+      RUBY
+    end
+
+    it "raises no error for a root that is neither a constant nor self" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < foo::AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+  end
+
   context "with other options" do
     let(:cop_config) do
       {
@@ -704,6 +781,15 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
             class RedrawSubscriber < Handler; end
                   ^^^^^^^^^^^^^^^^ #{place_message("Events::Plans::RedrawSubscriber", directory: "app/handlers")}
           end
+        end
+      RUBY
+    end
+
+    it "reads a self superclass against the configured base's namespace" do
+      expect_offense(<<~RUBY, "app/handlers/events/redraw_subscriber.rb")
+        module Events
+          class RedrawSubscriber < self::Handler; end
+                ^^^^^^^^^^^^^^^^ #{place_message("Events::RedrawSubscriber", directory: "app/handlers")}
         end
       RUBY
     end

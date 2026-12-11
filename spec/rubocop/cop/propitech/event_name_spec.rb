@@ -290,6 +290,56 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
     end
   end
 
+  context "with a superclass written with a self root" do
+    it "checks a class directly in the namespace like one inheriting a bare Event" do
+      expect_offense(<<~RUBY)
+        module DomainEvents
+          class Booked < self::Event; end
+                ^^^^^^ #{place_message("DomainEvents::Booked")}
+        end
+      RUBY
+    end
+
+    it "reads the scope of the class, never an outer one, in a module below the namespace" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          module Booking
+            class Booked < self::Event; end
+            class Book < self::Event; end
+          end
+        end
+      RUBY
+    end
+
+    it "does not read a self superclass in a compact module as the base" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents::Booking
+          class Book < self::Event; end
+        end
+      RUBY
+    end
+
+    it "does not read a top-level self superclass as the base" do
+      expect_no_offenses("class Book < self::Event; end")
+    end
+
+    it "reads a top-level self superclass as a top-level path, so a full base path is the base" do
+      expect_offense(<<~RUBY)
+        class Book < self::DomainEvents::Event; end
+              ^^^^ #{place_message("Book")}
+      RUBY
+    end
+
+    it "raises no error and reads no base for a root that is neither a constant nor self" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class Booked < foo::Event; end
+          class Fixed < @x::Event; end
+        end
+      RUBY
+    end
+  end
+
   context "with the options overridden" do
     let(:cop_config) do
       {
@@ -299,6 +349,23 @@ RSpec.describe RuboCop::Cop::Propitech::EventName, :config do
         "ParticiplePrefixes" => [],
         "NotPastTense" => ["shed"]
       }
+    end
+
+    it "reads a self superclass against the configured namespace and base" do
+      expect_offense(<<~RUBY)
+        module Events
+          class Booked < self::Fact; end
+                ^^^^^^ #{place_message("Events::Booked", namespace: "Events")}
+        end
+      RUBY
+    end
+
+    it "does not read the default namespace and base as the configured ones" do
+      expect_no_offenses(<<~RUBY)
+        module DomainEvents
+          class Booked < self::Event; end
+        end
+      RUBY
     end
 
     it "flags an event of the configured base class in the wrong place" do

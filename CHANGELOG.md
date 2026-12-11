@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.16.2]
+
+- Make `Propitech/EventName` and `Propitech/SubscriberShape` recognise a
+  superclass written with a `self` root: `self::Event`, `self::AsyncSubscriber`
+  and `self::SyncSubscriber`. Such a superclass is the scope the class sits
+  in, so it is the base only directly inside the base's namespace
+  (`module DomainEvents`): the class is then checked like one that inherits
+  `Event` or `AsyncSubscriber`. One module below the namespace, in a compact
+  `module DomainEvents::Booking`, or under a root that is not a constant
+  (`foo::Event`) it is not the base, and the cop raises no error. At the top
+  level (where Ruby refuses it) it reads as a top-level path: `self::Event`
+  is not the base, while `self::DomainEvents::Event` is. Before, none of
+  these forms was recognised. A consumer's bump can therefore raise offenses
+  on a class that inherits a `self` superclass directly in the namespace.
+
 ## [0.16.1]
 
 - Make `Propitech/EventName` and `Propitech/SubscriberShape` read a class or
