@@ -123,8 +123,9 @@ Names each domain event as Rule 2 of movely's `docs/events.md` asks:
 `<domain>.<fact>`, with the fact in the past tense. The app derives the name
 from the class's place, so a `Booked` class in a `Booking` module under
 `DomainEvents` is `booking.booked`. The cop checks each class declared with
-`DomainEvents::Event` as its base class, or with a bare `Event` read from
-inside the `DomainEvents` module, and flags its name when:
+`DomainEvents::Event` as its base class, with a bare `Event` read from
+inside the `DomainEvents` module, or with `self::Event` written directly in
+that module, and flags its name when:
 
 - the class does not sit exactly at `DomainEvents::<Domain>::<Fact>`, which
   the app would refuse when the event is built;
@@ -140,7 +141,13 @@ an event class built with `Class.new` in a spec is not. A `self` root
 (`class self::Booked`) is read as the scope around the class, as Ruby does
 inside a class or module (at the top level Ruby refuses it, and the cop reads
 a top-level class); a class or an enclosing module under any other root that
-is not a constant (`foo::Booked`) is skipped, since its path is unknown.
+is not a constant (`foo::Booked`) is skipped, since its path is unknown. A
+`self` superclass (`class Booked < self::Event`) is the scope the class sits
+in, so it is the base only directly in `module DomainEvents`. One module
+below, in a compact `module DomainEvents::Booking`, or under a root that is
+not a constant (`foo::Event`) it is not the base, and the class is not
+checked. At the top level it reads as a top-level path: `self::Event` is not
+the base, while `self::DomainEvents::Event` is.
 
 ```ruby
 # bad
@@ -168,7 +175,8 @@ runs inside the publisher's transaction) as its base class; every check below
 applies to both. The cop recognises only a direct superclass that names one of
 the two bases, in full (`DomainEvents::AsyncSubscriber`, with or without a
 leading `::`) or by its last name alone (`AsyncSubscriber`) from inside a
-`module DomainEvents` that is a lexical scope of its own. That scope counts
+`module DomainEvents` that is a lexical scope of its own, or as
+`self::AsyncSubscriber` written directly in it. That scope counts
 when its full path is the base's namespace, as `Propitech/EventName` reads
 it: `module DomainEvents; module Plans; class X < AsyncSubscriber` is checked,
 while `module Outer; module DomainEvents`, a compact `module
@@ -176,7 +184,12 @@ DomainEvents::Plans`, `class DomainEvents::X < AsyncSubscriber` and
 `::AsyncSubscriber` are not. The namespace comes from each `BaseClass` entry,
 so with `BaseClass: Events::Handler` a bare `Handler` counts inside `module
 Events`. A class whose superclass only shares the last name segment
-(`Other::AsyncSubscriber`) is not a subscriber. A `self` root
+(`Other::AsyncSubscriber`) is not a subscriber. A `self` superclass is the
+scope the class sits in, so it is a base only directly in the base's namespace;
+one module below it, in a compact module and under a root that is not a
+constant (`foo::AsyncSubscriber`) it is not. At the top level it reads as a
+top-level path: `self::AsyncSubscriber` is not a base, while
+`self::DomainEvents::AsyncSubscriber` is. A `self` root
 (`class self::X`) is read as the scope around the class, as Ruby does inside a
 class or module (at the top level Ruby refuses it, and the cop reads a
 top-level class); a class or an enclosing module under any other root that is

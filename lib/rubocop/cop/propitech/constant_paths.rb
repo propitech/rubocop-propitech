@@ -40,6 +40,22 @@ module RuboCop
           const.absolute? ? segments : outer + segments
         end
 
+        # Whether the superclass names the base class `namespace + [short]`, written inside the scopes `crefs`:
+        # in full, by its last name alone from a scope whose full path is the namespace (never from an outer
+        # scope, a compact `module A::B` or a leading `::`), or under a `self` root (`self::Event`). A `self`
+        # superclass is the scope the class sits in (`crefs.last`, the top level when empty) plus its name, and
+        # counts only where that path is the base's own; at the top level it reads as a top-level path. Under any
+        # other root that is not a constant (`foo::Event`) it is not the base.
+        def base_named?(superclass, crefs, namespace, short)
+          name = superclass.const_name
+          if superclass.each_path.first&.self_type?
+            nest(crefs.last || [], superclass) == [*namespace, short]
+          else
+            name == [*namespace, short].join("::") ||
+              (name == short && !superclass.absolute? && crefs.include?(namespace))
+          end
+        end
+
         # Splits a constant name into lowercase words joined by `_`, the way ActiveSupport's `underscore` does.
         def underscore(name)
           name.gsub(/([A-Z\d]+)([A-Z][a-z])/, '\1_\2').gsub(/([a-z\d])([A-Z])/, '\1_\2').downcase

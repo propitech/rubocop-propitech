@@ -8,11 +8,15 @@ module RuboCop
       # Keeps each event subscriber in its reacting domain, running only that domain's commands.
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
       # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
-      # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`). A class that inherits a
+      # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`) or as `self::AsyncSubscriber`.
+      # A `self` superclass is the scope the class sits in, so it names a base only directly inside that base's
+      # namespace: one module below it and in a compact module it is not a base, and nor is a root that is not a
+      # constant (`foo::AsyncSubscriber`). At the top level it reads as a top-level path: `self::AsyncSubscriber`
+      # is not a base, while `self::DomainEvents::AsyncSubscriber` is. A class that inherits a
       # subclass of one of them is not checked as a subscriber: the cop sees one file at a time. A `self` root
-      # (`class self::X`) is read as the scope around the class, as Ruby does inside a class or
-      # module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
-      # module under any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
+      # (`class self::X`) is read as the scope around the class, as Ruby does inside a class or module (at the
+      # top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing module under
+      # any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
       # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
       #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end
@@ -139,15 +143,15 @@ module RuboCop
 
         # The superclass names a configured base in full, or by its last segment alone from inside one lexical
         # scope whose full path is that base's namespace (never from a compact `module A::B`, an outer scope, or
-        # a leading `::`).
+        # a leading `::`), or as a `self` superclass directly in that namespace. `ConstantPaths#base_named?` states
+        # the full rule.
         def subscriber_base?(superclass, crefs)
-          superclass&.const_type? && base_classes.any? { |base| base_named?(base, superclass, crefs) }
+          superclass&.const_type? && base_classes.any? { |base| base_class_named?(base, superclass, crefs) }
         end
 
-        def base_named?(base, superclass, crefs)
-          name = superclass.const_name
+        def base_class_named?(base, superclass, crefs)
           *namespace, short = base.split("::")
-          name == base || (name == short && !superclass.absolute? && crefs.include?(namespace))
+          base_named?(superclass, crefs, namespace, short)
         end
 
         # A subscriber named for a base's own namespace (`DomainEvents`) sits in no reacting domain.

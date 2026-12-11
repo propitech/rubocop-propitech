@@ -10,7 +10,11 @@ module RuboCop
       # A `self` root (`class self::Booked`) is read as the scope around the class, as Ruby does inside a class
       # or module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
       # module under any other root that is not a constant (`foo::Booked`) is skipped on purpose: its path is
-      # unknown.
+      # unknown. The base class is `DomainEvents::Event`, written in full, as `Event` inside `module
+      # DomainEvents`, or as `self::Event` directly inside it. A `self` superclass is the scope the class sits
+      # in, so it is the base only where that scope is the namespace: one module below it and in a compact
+      # module it is not, and nor is a root that is not a constant (`foo::Event`). At the top level it reads as a
+      # top-level path: `self::Event` is not the base, while `self::DomainEvents::Event` is.
       # @example Namespace: DomainEvents, BaseClass: Event (defaults)
       #   # bad
       #   module DomainEvents
@@ -67,10 +71,7 @@ module RuboCop
 
         # A bare base class name resolves to the namespace's own only from a scope that is the namespace.
         def event_base?(superclass, crefs)
-          name = superclass.const_name
-          return true if name == "#{namespace}::#{base_class}"
-
-          name == base_class && !superclass.absolute? && crefs.include?([namespace])
+          base_named?(superclass, crefs, [namespace], base_class)
         end
 
         def past_tense?(fact)
