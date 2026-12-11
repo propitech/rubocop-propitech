@@ -161,9 +161,36 @@ Keeps each event subscriber in the domain that reacts, as Rules 3 and 4 of
 movely's `docs/events.md` ask. A subscriber is a class declared with
 `DomainEvents::AsyncSubscriber` (async) or `DomainEvents::SyncSubscriber` (it
 runs inside the publisher's transaction) as its base class; every check below
-applies to both. A subscriber inherits one of the two bases directly: a class
-that inherits a subclass of a base is not seen as a subscriber. The cop
-checks one folder, `app/subscribers` by default, and a file under
+applies to both. The cop recognises only a direct superclass that names one of
+the two bases, in full (`DomainEvents::AsyncSubscriber`, with or without a
+leading `::`) or by its last name alone (`AsyncSubscriber`) from inside a
+`module DomainEvents` that is a lexical scope of its own. That scope counts
+when its full path is the base's namespace, as `Propitech/EventName` reads
+it: `module DomainEvents; module Plans; class X < AsyncSubscriber` is checked,
+while `module Outer; module DomainEvents`, a compact `module
+DomainEvents::Plans`, `class DomainEvents::X < AsyncSubscriber` and
+`::AsyncSubscriber` are not. The namespace comes from each `BaseClass` entry,
+so with `BaseClass: Events::Handler` a bare `Handler` counts inside `module
+Events`. A class whose superclass only shares the last name segment
+(`Other::AsyncSubscriber`) is not a subscriber.
+
+A class that inherits a project-defined intermediate base (an
+`ApplicationSubscriber` that itself inherits `DomainEvents::AsyncSubscriber`)
+is not checked as a subscriber, and gets none of the checks below: not the
+place, the command chain, the foreign commands or the published events. The
+cop sees one file at a time and cannot follow a base class into another
+file, so it does not build a subscriber from one. The same holds for any
+class that is not a subscriber by this rule: under `app/subscribers` with a
+name ending in `Subscriber` it draws the base-class offense, which tells the
+developer to inherit one of the two bases directly, and outside that folder
+it draws nothing.
+
+A subscriber that sits in the base's own namespace, for example `module
+DomainEvents; class FooSubscriber < AsyncSubscriber`, is reported as
+misplaced, however its base is written: `DomainEvents` is where the base
+lives, not a reacting domain.
+
+The cop checks one folder, `app/subscribers` by default, and a file under
 `packs/<pack>/app/subscribers/` matches with no pack glob. The cop flags:
 
 - a subscriber that is not named `<Domain>::<Reaction>Subscriber`, or whose

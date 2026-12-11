@@ -151,7 +151,7 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
-    it "does not see a class that inherits a subclass of a base as a subscriber" do
+    it "does not check a class that inherits a subclass of a base as a subscriber, and keeps its base offense" do
       expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < ApplicationSubscriber
@@ -164,9 +164,38 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
-    it "passes a subclass of a base outside the subscribers directory" do
+    it "does not check a class that inherits a subclass of a base outside the subscribers directory" do
       expect_no_offenses(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
         module Plans
+          class RedrawSubscriber < ApplicationSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not check the child of an intermediate base defined in the same file, under the subscribers directory" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class ApplicationSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^^^^^^ #{place_message("Plans::ApplicationSubscriber")}
+          class RedrawSubscriber < ApplicationSubscriber
+                                   ^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not check the child of an intermediate base defined in the same file, outside the directory" do
+      expect_offense(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
+        module Plans
+          class ApplicationSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^^^^^^ #{place_message("Plans::ApplicationSubscriber")}
           class RedrawSubscriber < ApplicationSubscriber
             def handle(event)
               Commands::Invoices::Create.call
@@ -219,6 +248,170 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       expect_no_offenses(<<~RUBY, "app/subscribers/plans/broadcast_catalogue_job.rb")
         module Plans
           class BroadcastCatalogueJob < ApplicationJob; end
+        end
+      RUBY
+    end
+  end
+
+  context "with a base class written relative to the base's namespace" do
+    it "checks a bare AsyncSubscriber inside module DomainEvents like the full name" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/plans/redraw_subscriber.rb")
+        module DomainEvents
+          module Plans
+            class RedrawSubscriber < AsyncSubscriber; end
+                  ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::Plans::RedrawSubscriber")}
+          end
+        end
+      RUBY
+    end
+
+    it "checks a bare SyncSubscriber inside module DomainEvents, its body included" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/plans/redraw_subscriber.rb")
+        module DomainEvents
+          module Plans
+            class RedrawSubscriber < SyncSubscriber
+                  ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::Plans::RedrawSubscriber")}
+              def handle(event)
+                DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ #{chain_message("DomainEvents::Plans::RedrawSubscriber")}
+              end
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "reports a subscriber placed in the base's own namespace, relative base" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "reports a subscriber placed in the base's own namespace, full base" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < DomainEvents::AsyncSubscriber; end
+                ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "applies the foreign-command check to a bare base nested below DomainEvents" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/plans/redraw_subscriber.rb")
+        module DomainEvents
+          module Plans
+            class RedrawSubscriber < AsyncSubscriber
+                  ^^^^^^^^^^^^^^^^ #{place_message("DomainEvents::Plans::RedrawSubscriber")}
+              def handle(event)
+                Commands::Invoices::Create.call
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^ #{foreign_message("Commands::Invoices::Create", "DomainEvents::Plans::RedrawSubscriber", "DomainEvents", "Invoices")}
+              end
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not check a bare base with no enclosing DomainEvents, under the subscribers directory" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "does not check a bare base inside an outer module around DomainEvents" do
+      expect_offense(<<~RUBY, "app/subscribers/outer/domain_events/redraw_subscriber.rb")
+        module Outer
+          module DomainEvents
+            class RedrawSubscriber < AsyncSubscriber; end
+                                     ^^^^^^^^^^^^^^^ #{base_message("Outer::DomainEvents::RedrawSubscriber")}
+          end
+        end
+      RUBY
+    end
+
+    it "does not check a bare base inside a compact module DomainEvents::Plans" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/plans/redraw_subscriber.rb")
+        module DomainEvents::Plans
+          class RedrawSubscriber < AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^ #{base_message("DomainEvents::Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "does not check a compact class name with a bare base" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        class DomainEvents::RedrawSubscriber < AsyncSubscriber; end
+                                               ^^^^^^^^^^^^^^^ #{base_message("DomainEvents::RedrawSubscriber")}
+      RUBY
+    end
+
+    it "does not check a bare base written with a leading ::" do
+      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < ::AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "does not check a bare base outside the subscribers directory" do
+      expect_no_offenses(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < AsyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not check Other::AsyncSubscriber under the subscribers directory" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < Other::AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "does not check Other::AsyncSubscriber written inside module DomainEvents" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module DomainEvents
+          module Plans
+            class RedrawSubscriber < Other::AsyncSubscriber; end
+                                     ^^^^^^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::Plans::RedrawSubscriber")}
+          end
+        end
+      RUBY
+    end
+
+    it "does not check Other::AsyncSubscriber outside the subscribers directory" do
+      expect_no_offenses(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < Other::AsyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
+        end
+      RUBY
+    end
+
+    it "does not check Other::AsyncSubscriber written inside module DomainEvents, outside the directory" do
+      expect_no_offenses(<<~RUBY, "app/business_logic/plans/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < Other::AsyncSubscriber
+            def handle(event)
+              Commands::Invoices::Create.call
+            end
+          end
         end
       RUBY
     end
@@ -382,6 +575,44 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       expect_no_offenses(<<~RUBY, "app/handlers/plans/redraw_subscriber.rb")
         module Plans
           class RedrawSubscriber < Events::SyncHandler; end
+        end
+      RUBY
+    end
+
+    it "checks a bare configured base inside its own namespace" do
+      expect_offense(<<~RUBY, "app/handlers/events/plans/redraw_subscriber.rb")
+        module Events
+          module Plans
+            class RedrawSubscriber < Handler; end
+                  ^^^^^^^^^^^^^^^^ #{place_message("Events::Plans::RedrawSubscriber", directory: "app/handlers")}
+          end
+        end
+      RUBY
+    end
+
+    it "reports a subscriber placed in the configured base's own namespace" do
+      expect_offense(<<~RUBY, "app/handlers/events/redraw_subscriber.rb")
+        module Events
+          class RedrawSubscriber < Handler; end
+                ^^^^^^^^^^^^^^^^ #{place_message("Events::RedrawSubscriber", directory: "app/handlers")}
+        end
+      RUBY
+    end
+
+    it "does not check a bare configured base outside its namespace" do
+      expect_offense(<<~RUBY, "app/handlers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < Handler; end
+                                   ^^^^^^^ #{base_message("Plans::RedrawSubscriber", base: "`Events::Handler`")}
+        end
+      RUBY
+    end
+
+    it "does not take the default bare base inside DomainEvents for the configured one" do
+      expect_offense(<<~RUBY, "app/handlers/domain_events/redraw_subscriber.rb")
+        module DomainEvents
+          class RedrawSubscriber < AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^ #{base_message("DomainEvents::RedrawSubscriber", base: "`Events::Handler`")}
         end
       RUBY
     end

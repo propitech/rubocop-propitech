@@ -5,8 +5,9 @@ module RuboCop
     module Propitech
       # Keeps each event subscriber in its reacting domain, running only that domain's commands.
       # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
-      # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly; a class
-      # that inherits a subclass of one of them is not seen as a subscriber.
+      # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
+      # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`). A class that inherits a
+      # subclass of one of them is not checked as a subscriber: the cop sees one file at a time.
       # @example Directory: app/subscribers, BaseClass: [DomainEvents::AsyncSubscriber, DomainEvents::SyncSubscriber]
       #   # bad, in app/subscribers/authorization_disconnect_subscriber.rb
       #   class AuthorizationDisconnectSubscriber < DomainEvents::AsyncSubscriber; end
@@ -29,7 +30,7 @@ module RuboCop
       #       end
       #     end
       #   end
-      class SubscriberShape < Base
+      class SubscriberShape < Base # rubocop:disable Metrics/ClassLength -- DEBT(MOV-3313): `nest` and `absolute?` are copied from EventName; a shared mixin follow-up clears this
         MSG_PLACE = "Declare subscriber `%<name>s` as `<Domain>::<Reaction>%<suffix>s` in " \
                     "`%<directory>s/<domain>/<reaction>_%<file_suffix>s.rb`: a subscriber belongs to the " \
                     "reacting domain (docs/events.md Rule 3)."
@@ -52,8 +53,9 @@ module RuboCop
         }.freeze
 
         def on_class(node)
-          path = nest(enclosing_path(node), node.identifier)
-          if subscriber_base?(node.parent_class)
+          crefs = enclosing_crefs(node)
+          path = nest(crefs.last || [], node.identifier)
+          if subscriber_base?(node.parent_class, crefs)
             check_place(node, path)
             check_body(node, path)
           elsif in_directory? && path.last.end_with?(option("NameSuffix"))
@@ -65,7 +67,7 @@ module RuboCop
 
         def check_place(node, path)
           suffix = option("NameSuffix")
-          return if path.size == 2 && path.last.end_with?(suffix) && placed_at?(path)
+          return if path.size == 2 && path.last.end_with?(suffix) && !base_namespace?(path.first) && placed_at?(path)
 
           report(node.identifier, MSG_PLACE, path, suffix: suffix, directory: option("Directory"),
                                                    file_suffix: underscore(suffix))
@@ -127,8 +129,22 @@ module RuboCop
           file && File.expand_path(file).include?(File.join("", option("Directory"), ""))
         end
 
-        def subscriber_base?(superclass)
-          superclass&.const_type? && base_classes.include?(superclass.const_name)
+        # The superclass names a configured base in full, or by its last segment alone from inside one lexical
+        # scope whose full path is that base's namespace (never from a compact `module A::B`, an outer scope, or
+        # a leading `::`).
+        def subscriber_base?(superclass, crefs)
+          superclass&.const_type? && base_classes.any? { |base| base_named?(base, superclass, crefs) }
+        end
+
+        def base_named?(base, superclass, crefs)
+          name = superclass.const_name
+          *namespace, short = base.split("::")
+          name == base || (name == short && !absolute?(superclass) && crefs.include?(namespace))
+        end
+
+        # A subscriber named for a base's own namespace (`DomainEvents`) sits in no reacting domain.
+        def base_namespace?(domain)
+          base_classes.any? { |base| base.split("::")[0..-2] == [domain] }
         end
 
         # `BaseClass` is one name or a list of names; the async and the sync subscriber base both count.
@@ -136,9 +152,10 @@ module RuboCop
 
         def base_names = base_classes.map { |base| "`#{base}`" }.join(" or ")
 
-        def enclosing_path(node)
-          node.each_ancestor(:class, :module).to_a.reverse.reduce([]) do |path, scope|
-            nest(path, scope.identifier)
+        # The full path of each class or module around the node, outermost first.
+        def enclosing_crefs(node)
+          node.each_ancestor(:class, :module).to_a.reverse.each_with_object([]) do |scope, crefs|
+            crefs << nest(crefs.last || [], scope.identifier)
           end
         end
 
