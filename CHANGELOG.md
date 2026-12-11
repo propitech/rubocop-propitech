@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.16.0]
+
+- Make `Propitech/SubscriberShape` recognise a subscriber base written
+  relative to its namespace. `class X < AsyncSubscriber` (or `SyncSubscriber`)
+  inside a `module DomainEvents` that is a lexical scope of its own is checked
+  like a class naming `DomainEvents::AsyncSubscriber`. The namespace comes from
+  each `BaseClass` entry, as in `Propitech/EventName`. A scope that only
+  contains the module (`module Outer; module DomainEvents`), a compact
+  `module DomainEvents::Plans`, `class DomainEvents::X < AsyncSubscriber` and
+  `::AsyncSubscriber` are not recognised, and neither is a superclass that only
+  shares the last name segment (`Other::AsyncSubscriber`). A subscriber whose
+  domain is the base's own namespace (`DomainEvents`) is now reported as
+  misplaced, written with a full or a relative base. A consumer's bump can
+  therefore raise new offenses on classes written with a relative base, and on
+  subscribers under a folder named for the event namespace, such as
+  `app/subscribers/domain_events/`, which passed before.
+- Say plainly in the README that a class inheriting a project-defined
+  intermediate base is not checked as a subscriber, and why: the cop sees one
+  file at a time. Under `app/subscribers` with a `Subscriber` suffix it keeps
+  the base-class offense, and elsewhere it draws none. A spec pins both.
+
 ## [0.15.0]
 
 - Make `Propitech/SubscriberShape` check one folder, `app/subscribers`, with
