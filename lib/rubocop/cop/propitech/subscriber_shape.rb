@@ -14,8 +14,8 @@ module RuboCop
       # refuses it) it reads as a top-level path: `self::AsyncSubscriber` is not a base, while
       # `self::DomainEvents::AsyncSubscriber` is. A superclass under a root that is neither a constant nor `self`
       # (`foo::AsyncSubscriber`) is skipped, since its value is known only at run time: the class gets no report.
-      # A class that inherits a subclass of one of them is not checked as a subscriber: the cop sees one file at a
-      # time.
+      # A class that inherits a subclass of one of the two bases is not checked as a subscriber: the cop sees one
+      # file at a time.
       # A `self` root (`class self::X`) is read as the scope around the class, as Ruby does inside a class or
       # module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
       # module under any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.

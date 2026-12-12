@@ -208,9 +208,9 @@ place, the command chain, the foreign commands or the published events. The
 cop sees one file at a time and cannot follow a base class into another
 file, so it does not build a subscriber from one. The same holds for any
 class that is not a subscriber by this rule: under `app/subscribers` with a
-name ending in `Subscriber` it draws the base-class offense, which tells the
-developer to inherit one of the two bases directly, and outside that folder
-it draws nothing.
+name ending in `Subscriber` it draws the base-class offense, unless it is
+skipped as described above; the offense tells the developer to inherit one of
+the two bases directly. Outside that folder it draws nothing.
 
 A subscriber that sits in the base's own namespace, for example `module
 DomainEvents; class FooSubscriber < AsyncSubscriber`, is reported as
