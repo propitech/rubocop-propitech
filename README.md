@@ -188,10 +188,12 @@ A class whose superclass only shares the last name segment
 
 A superclass written with a `self` root (`self::AsyncSubscriber`) is also a
 base. It is the scope the class sits in, so it is a base only directly in the
-base's namespace; one module below it, in a compact module and under a root
-that is not a constant (`foo::AsyncSubscriber`) it is not. At the top level
-(where Ruby refuses it) it reads as a top-level path: `self::AsyncSubscriber`
-is not a base, while `self::DomainEvents::AsyncSubscriber` is.
+base's namespace; one module below it and in a compact module it is not. At
+the top level (where Ruby refuses it) it reads as a top-level path:
+`self::AsyncSubscriber` is not a base, while
+`self::DomainEvents::AsyncSubscriber` is. A superclass under a root that is
+neither a constant nor `self` (`foo::AsyncSubscriber`) is skipped, since its
+value is known only at run time: the class gets no report.
 
 A `self` root
 (`class self::X`) is read as the scope around the class, as Ruby does inside a

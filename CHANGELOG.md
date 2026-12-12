@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.16.3]
+
+- Make `Propitech/SubscriberShape` skip a class in `app/subscribers` whose
+  name ends in `Subscriber` when its superclass is written under a root that
+  is neither a constant nor `self` (`foo::AsyncSubscriber`,
+  `@x::AsyncSubscriber`, `foo::Bar::AsyncSubscriber`): the superclass's value
+  is known only at run time, as for a namespace under such a root. Before, it
+  was reported for not inheriting a base. A superclass under a constant root
+  (`Other::AsyncSubscriber`, `::Other::AsyncSubscriber`) and a `self`-rooted
+  one that is not a base are still reported. A consumer's bump can therefore
+  drop an offense on a class that inherits a superclass under such a root.
+
 ## [0.16.2]
 
 - Make `Propitech/EventName` and `Propitech/SubscriberShape` recognise a
