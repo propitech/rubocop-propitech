@@ -10,10 +10,12 @@ module RuboCop
       # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
       # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`) or as `self::AsyncSubscriber`.
       # A `self` superclass is the scope the class sits in, so it names a base only directly inside that base's
-      # namespace: one module below it and in a compact module it is not a base, and nor is a root that is not a
-      # constant (`foo::AsyncSubscriber`). At the top level (where Ruby refuses it) it reads as a top-level path:
-      # `self::AsyncSubscriber` is not a base, while `self::DomainEvents::AsyncSubscriber` is. A class that
-      # inherits a subclass of one of them is not checked as a subscriber: the cop sees one file at a time.
+      # namespace: one module below it and in a compact module it is not a base. At the top level (where Ruby
+      # refuses it) it reads as a top-level path: `self::AsyncSubscriber` is not a base, while
+      # `self::DomainEvents::AsyncSubscriber` is. A superclass under a root that is neither a constant nor `self`
+      # (`foo::AsyncSubscriber`) is skipped, since its value is known only at run time: the class gets no report.
+      # A class that inherits a subclass of one of the two bases is not checked as a subscriber: the cop sees one
+      # file at a time.
       # A `self` root (`class self::X`) is read as the scope around the class, as Ruby does inside a class or
       # module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
       # module under any other root that is not a constant (`foo::X`) is skipped on purpose: its path is unknown.
@@ -70,7 +72,7 @@ module RuboCop
           if subscriber_base?(node.parent_class, crefs)
             check_place(node, path)
             check_body(node, path)
-          elsif in_directory? && path.last.end_with?(option("NameSuffix"))
+          elsif subscriber_named?(node, path)
             report(node.parent_class || node.identifier, MSG_BASE, path, base: base_names)
           end
         end
@@ -147,6 +149,17 @@ module RuboCop
         # the full rule.
         def subscriber_base?(superclass, crefs)
           superclass&.const_type? && base_classes.any? { |base| base_class_named?(base, superclass, crefs) }
+        end
+
+        # A class named and placed as a subscriber whose superclass is not one under an unknown root.
+        def subscriber_named?(node, path)
+          in_directory? && path.last.end_with?(option("NameSuffix")) && !unknown_root?(node.parent_class)
+        end
+
+        # A superclass written under a root that is not a constant nor `self` (`foo::Base`) has a value known only
+        # at run time, so the class is skipped whole. A superclass that is no constant at all (`foo`) is not.
+        def unknown_root?(superclass)
+          superclass&.const_type? && !known_root?(superclass)
         end
 
         def base_class_named?(base, superclass, crefs)

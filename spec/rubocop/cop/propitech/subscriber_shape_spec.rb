@@ -731,11 +731,50 @@ RSpec.describe RuboCop::Cop::Propitech::SubscriberShape, :config do
       RUBY
     end
 
-    it "raises no error for a root that is neither a constant nor self" do
-      expect_offense(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
+    it "skips a root that is neither a constant nor self" do
+      expect_no_offenses(<<~RUBY, "app/subscribers/domain_events/redraw_subscriber.rb")
         module DomainEvents
           class RedrawSubscriber < foo::AsyncSubscriber; end
-                                   ^^^^^^^^^^^^^^^^^^^^ #{base_message("DomainEvents::RedrawSubscriber")}
+        end
+      RUBY
+    end
+  end
+
+  context "with a superclass under a root that is neither a constant nor self" do
+    [
+      "foo::AsyncSubscriber",
+      "@x::AsyncSubscriber",
+      "foo::Bar::AsyncSubscriber",
+      "foo::DomainEvents::AsyncSubscriber"
+    ].each do |superclass|
+      it "skips the whole class for #{superclass}" do
+        expect_no_offenses(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+          module Plans
+            class RedrawSubscriber < #{superclass}
+              def handle(event)
+                Commands::Invoices::Create.call
+                DomainEvents::Publisher.new.publish(DomainEvents::Plan::Redrawn, data: {})
+              end
+            end
+          end
+        RUBY
+      end
+    end
+
+    it "still reports a superclass under a leading separator that is not a base" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < ::Other::AsyncSubscriber; end
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^ #{base_message("Plans::RedrawSubscriber")}
+        end
+      RUBY
+    end
+
+    it "still reports a superclass that is no constant at all" do
+      expect_offense(<<~RUBY, "app/subscribers/plans/redraw_subscriber.rb")
+        module Plans
+          class RedrawSubscriber < foo; end
+                                   ^^^ #{base_message("Plans::RedrawSubscriber")}
         end
       RUBY
     end

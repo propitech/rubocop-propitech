@@ -34,11 +34,17 @@ module RuboCop
         # level Ruby refuses it; the path is then the top-level one). Any other root that is not a constant
         # (`foo::Booked`, `@x::Booked`) has no known value: the path is nil.
         def nest(outer, const)
-          root = const.each_path.first
-          return unless root.nil? || root.const_type? || root.cbase_type? || root.self_type?
+          return unless known_root?(const)
 
           segments = const.const_name.split("::").reject(&:empty?)
           const.absolute? ? segments : outer + segments
+        end
+
+        # Whether a constant path starts at a root the cop can read: none, a constant, a leading `::` or `self`.
+        # Any other root (`foo::X`, `@x::X`) has a value known only at run time. Call it on a constant node only.
+        def known_root?(const)
+          root = const.each_path.first
+          root.nil? || root.const_type? || root.cbase_type? || root.self_type?
         end
 
         # Whether the superclass names the base class `namespace + [short]`, written inside the scopes `crefs`:

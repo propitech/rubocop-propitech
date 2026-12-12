@@ -188,10 +188,12 @@ A class whose superclass only shares the last name segment
 
 A superclass written with a `self` root (`self::AsyncSubscriber`) is also a
 base. It is the scope the class sits in, so it is a base only directly in the
-base's namespace; one module below it, in a compact module and under a root
-that is not a constant (`foo::AsyncSubscriber`) it is not. At the top level
-(where Ruby refuses it) it reads as a top-level path: `self::AsyncSubscriber`
-is not a base, while `self::DomainEvents::AsyncSubscriber` is.
+base's namespace; one module below it and in a compact module it is not. At
+the top level (where Ruby refuses it) it reads as a top-level path:
+`self::AsyncSubscriber` is not a base, while
+`self::DomainEvents::AsyncSubscriber` is. A superclass under a root that is
+neither a constant nor `self` (`foo::AsyncSubscriber`) is skipped, since its
+value is known only at run time: the class gets no report.
 
 A `self` root
 (`class self::X`) is read as the scope around the class, as Ruby does inside a
@@ -206,9 +208,9 @@ place, the command chain, the foreign commands or the published events. The
 cop sees one file at a time and cannot follow a base class into another
 file, so it does not build a subscriber from one. The same holds for any
 class that is not a subscriber by this rule: under `app/subscribers` with a
-name ending in `Subscriber` it draws the base-class offense, which tells the
-developer to inherit one of the two bases directly, and outside that folder
-it draws nothing.
+name ending in `Subscriber` it draws the base-class offense, unless it is
+skipped as described above; the offense tells the developer to inherit one of
+the two bases directly. Outside that folder it draws nothing.
 
 A subscriber that sits in the base's own namespace, for example `module
 DomainEvents; class FooSubscriber < AsyncSubscriber`, is reported as
