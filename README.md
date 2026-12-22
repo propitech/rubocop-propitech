@@ -418,6 +418,53 @@ page.evaluate_script("document.querySelector('button').getBoundingClientRect().h
 # rubocop:enable Propitech/StyleReadInSystemSpec
 ```
 
+### `Propitech/UnwaitedAllReadInSystemSpec`
+
+Flags a Capybara `all` or `find_all` call in a system spec whose result is
+read at once with `map`, `pluck`, `count`, `size` or `length`, when no option
+makes the call wait for the full list. With no `count:`, `minimum:` or
+`between:`, Capybara adds `minimum: 1`, so the call returns as soon as one
+element is drawn and the read may see a partial list. The call counts on any
+receiver or on none, with safe navigation and with a filter block, and an
+options-only call (`all(text: "x")`) counts too.
+
+These options clear the call:
+
+- `count:` with any value, `count: 0` included;
+- `minimum:` with any value but a literal 0 or 1;
+- `between:` with any value but a literal range that starts at 0 or 1 or has
+  no start (`..3`).
+
+`maximum:` alone does not clear it, since a partial list already satisfies it.
+Neither does a matcher on an earlier line: the cop reads the call alone.
+
+For `map` and `pluck` the message asks for the full expected number in the
+`all` call itself, as `count:`. For `count`, `size` and `length` it asks for
+`have_css(selector, count: n)` instead of the read.
+
+The cop does not report:
+
+- `all` with no argument (`Member.all.map`), or `all(matcher)`, which no
+  listed reader follows;
+- a call that forwards its options (`all("li", **options)`), since the cop
+  cannot read them;
+- a result held in a variable or returned by a helper method, so
+  `links = page.all("a")` then `links.map(&:text)` passes although it has the
+  same race;
+- other readers, such as `flat_map`, `last` and `each`.
+
+It ships disabled, and `Include` defaults to `spec/system/**/*`.
+
+```ruby
+# bad
+page.all("[role=menuitem]").map(&:text)
+page.all("li", minimum: 1).size
+
+# good
+page.all("[role=menuitem]", count: 2).map(&:text)
+expect(page).to have_css("li", count: 3)
+```
+
 ### `Propitech/SessionAtClockRelativeTime`
 
 Flags a session built at a clock-relative time. An `Occurrence` validates
@@ -680,6 +727,14 @@ publish call it treats as a chain.
 disabled, and the first, second and fourth flag nothing until `Methods`, `Tags`
 or `Include` names what to look for. A repository turns each on in
 its `.rubocop.yml` with the keys described above.
+
+`Propitech/UnwaitedAllReadInSystemSpec` ships disabled too, scoped to
+`spec/system/**/*`, and needs no other key:
+
+```yaml
+Propitech/UnwaitedAllReadInSystemSpec:
+  Enabled: true
+```
 
 ## Development
 
