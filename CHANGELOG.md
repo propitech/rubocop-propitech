@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.17.0]
+
+- Add `Propitech/UnwaitedAllReadInSystemSpec`, which flags an `all` or
+  `find_all` call in a system spec that is read at once with `map`, `pluck`,
+  `count`, `size` or `length` and has no `count:`, or `minimum:` or `between:`
+  that waits for two or more elements. It ships disabled, so a consumer's bump
+  raises no offense until the consumer enables it.
+
 ## [0.16.3]
 
 - Make `Propitech/SubscriberShape` skip a class in `app/subscribers` whose

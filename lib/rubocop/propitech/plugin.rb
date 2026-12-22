@@ -15,6 +15,7 @@ require_relative "../cop/propitech/no_view_assembly"
 require_relative "../cop/propitech/session_at_clock_relative_time"
 require_relative "../cop/propitech/style_read_in_system_spec"
 require_relative "../cop/propitech/subscriber_shape"
+require_relative "../cop/propitech/unwaited_all_read_in_system_spec"
 
 module RuboCop
   module Propitech
