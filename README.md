@@ -465,6 +465,58 @@ page.all("[role=menuitem]", count: 2).map(&:text)
 expect(page).to have_css("li", count: 3)
 ```
 
+### `Propitech/FixedWaitInLockRaceSpec`
+
+Flags a fixed wait on a thread or a queue in a lock-race spec: `join` with a
+number (`run.join(5)`), and `pop` with a number for `timeout:`
+(`queue.pop(timeout: 10)`), safe navigation included. A loaded machine can
+outlast the number, so the spec passes or fails by the speed of the machine.
+
+A wait is reported inside the block of a `describe` or `context`, bare or on
+`RSpec`, that is tagged `:lock_race` or `lock_race: true`, at any depth:
+nested groups, examples, hooks and `def` helpers included.
+
+The message names the replacement:
+
+- for a run that must not block, `join_unless_blocked`;
+- for a run that must block, `wait_for_a_backend_to_block`;
+- to wait for a run to end, as a clean-up does, `join` or `value` with no
+  number;
+- for a queue, `pop(timeout: LockRaces::POLL_SECONDS)` in a loop, until the
+  proc from `after_the_watched_limit` returns true.
+
+The method and constant names come from movely's `LockRaces` module
+(`spec/support/lock_races.rb`), so a rename there needs the same rename in the
+cop's messages.
+
+The cop does not report:
+
+- a wait outside every tagged group, such as a top-level helper or an untagged
+  sibling group, or one in an example that alone carries the tag;
+- a limit that is not an integer or float literal written as the argument
+  itself. A constant, a variable or a method call passes, so a fixed wait
+  written as `5.seconds` or `5 * 60`, or held in a constant or a variable,
+  passes too;
+- `Queue#shift` and `Queue#deq`, which take the same `timeout:` as `pop`.
+
+It ships disabled, and `Include` defaults to `spec/**/*` and
+`packs/*/spec/**/*`.
+
+```ruby
+# bad, in a group tagged :lock_race
+held.pop(timeout: 10)
+run.join(5)
+
+# good
+expired = after_the_watched_limit
+until held.pop(timeout: LockRaces::POLL_SECONDS)
+  raise "the delivery never took the lock" if expired.call
+end
+join_unless_blocked(run) # a run that must not block
+run.join # to wait for a run to end
+wait_for_a_backend_to_block # a run that must block
+```
+
 ### `Propitech/SessionAtClockRelativeTime`
 
 Flags a session built at a clock-relative time. An `Occurrence` validates
@@ -733,6 +785,14 @@ its `.rubocop.yml` with the keys described above.
 
 ```yaml
 Propitech/UnwaitedAllReadInSystemSpec:
+  Enabled: true
+```
+
+`Propitech/FixedWaitInLockRaceSpec` ships disabled as well, with `Include`
+covering `spec/**/*` and `packs/*/spec/**/*`, and needs no other key:
+
+```yaml
+Propitech/FixedWaitInLockRaceSpec:
   Enabled: true
 ```
 

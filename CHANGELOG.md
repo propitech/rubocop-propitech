@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.18.0]
+
+- Add `Propitech/FixedWaitInLockRaceSpec`, which flags `join` with a number,
+  and `pop` with a number for `timeout:`, inside a `describe` or `context`
+  tagged `:lock_race`. It ships disabled, with `Include` set to `spec/**/*`
+  and `packs/*/spec/**/*`, so a consumer's bump raises no offense until the
+  consumer enables it.
+
 ## [0.17.0]
 
 - Add `Propitech/UnwaitedAllReadInSystemSpec`, which flags an `all` or
