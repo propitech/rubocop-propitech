@@ -131,6 +131,14 @@ Propitech/UnwaitedAllReadInSystemSpec:
   Include:
     - 'spec/system/**/*'
 
+Propitech/FixedWaitInLockRaceSpec:
+  Description: 'Flag join with a number, or pop with a number for timeout:, inside a describe or context tagged :lock_race.'
+  Enabled: false
+  VersionAdded: '0.18.0'
+  Include:
+    - 'spec/**/*'
+    - 'packs/*/spec/**/*'
+
 Propitech/FileOutsideAllowList:
   Description: 'Report a file under Include that AllowedFiles does not list, once, on its first line; keep it with an allow-list entry or a rubocop:disable comment on line 1 that gives the reason.'
   Enabled: false
