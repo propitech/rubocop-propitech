@@ -6,7 +6,6 @@ module RuboCop
   module Cop
     module Propitech
       # Keeps each event subscriber in its reacting domain, running only that domain's commands.
-      # @see https://github.com/propitech/movely/blob/main/docs/events.md Rules 3 and 4 of docs/events.md
       # A subscriber inherits `DomainEvents::AsyncSubscriber` or `DomainEvents::SyncSubscriber` directly, written in
       # full or, inside `module DomainEvents`, by its last name (`AsyncSubscriber`) or as `self::AsyncSubscriber`.
       # A `self` superclass is the scope the class sits in, so it names a base only directly inside that base's
@@ -46,14 +45,13 @@ module RuboCop
 
         MSG_PLACE = "Declare subscriber `%<name>s` as `<Domain>::<Reaction>%<suffix>s` in " \
                     "`%<directory>s/<domain>/<reaction>_%<file_suffix>s.rb`: a subscriber belongs to the " \
-                    "reacting domain (docs/events.md Rule 3)."
-        MSG_BASE = "Make `%<name>s` inherit %<base>s directly: a class named and placed as a subscriber is one " \
-                   "(docs/events.md Rule 3)."
+                    "reacting domain."
+        MSG_BASE = "Make `%<name>s` inherit %<base>s directly: a class named and placed as a subscriber is one."
         MSG_CHAIN = "Do not publish an event from subscriber `%<name>s`: chain depth is one, so a second hop " \
-                    "is a saga planned in its own ticket (docs/events.md Rule 4)."
+                    "is a saga planned in its own ticket."
         MSG_FOREIGN = "Do not call `%<command>s` from subscriber `%<name>s` in `%<domain>s`: let the " \
                       "%<command_domain>s domain subscribe to the event itself, or plan the coordination as " \
-                      "a saga (docs/events.md Rules 3 and 4)."
+                      "a saga."
 
         DEFAULTS = {
           "BaseClass" => %w[DomainEvents::AsyncSubscriber DomainEvents::SyncSubscriber],

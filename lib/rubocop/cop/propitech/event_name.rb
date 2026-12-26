@@ -6,7 +6,6 @@ module RuboCop
   module Cop
     module Propitech
       # Names each domain event `<domain>.<fact>` by its place, with the fact in the past tense.
-      # @see https://github.com/propitech/movely/blob/main/docs/events.md Rule 2 of docs/events.md
       # A `self` root (`class self::Booked`) is read as the scope around the class, as Ruby does inside a class
       # or module (at the top level Ruby refuses it, and the cop reads a top-level class). A class or an enclosing
       # module under any other root that is not a constant (`foo::Booked`) is skipped on purpose: its path is
@@ -35,9 +34,9 @@ module RuboCop
         include ConstantPaths
 
         MSG_PLACE = "Declare `%<name>s` at `%<namespace>s::<Domain>::<Fact>`; that place is its " \
-                    "`<domain>.<fact>` name (docs/events.md Rule 2)."
+                    "`<domain>.<fact>` name."
         MSG_TENSE = "Name the fact of `%<name>s` in the past tense (booked, not book): an event states " \
-                    "what already happened (docs/events.md Rule 2)."
+                    "what already happened."
 
         # The defaults agree with movely's domain_event generator, so a name it accepts is never an offence.
         PAST_PARTICIPLES = %w[paid sent made held begun gone lost taken given shown built bought kept left spent

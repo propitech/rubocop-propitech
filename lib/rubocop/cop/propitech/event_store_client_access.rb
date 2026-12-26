@@ -4,7 +4,6 @@ module RuboCop
   module Cop
     module Propitech
       # Keeps the event store client and its library's constants inside the app's DomainEvents wrapper.
-      # @see https://github.com/propitech/movely/blob/main/docs/events.md Rule 5 of docs/events.md
       # @example Namespaces: [RubyEventStore, RailsEventStore], ClientAccessors: [event_store] (defaults)
       #   # bad
       #   Rails.configuration.event_store.publish(event)
@@ -17,9 +16,9 @@ module RuboCop
       #   DomainEvents.find(event_id)
       class EventStoreClientAccess < Base
         MSG_CONST = "Do not reference `%<name>s` outside the `DomainEvents` wrapper; publish through " \
-                    "`%<publisher>s` (docs/events.md Rule 5)."
+                    "`%<publisher>s`."
         MSG_CLIENT = "Do not reach the event store client through `%<name>s` outside the `DomainEvents` " \
-                     "wrapper; publish through `%<publisher>s` (docs/events.md Rule 5)."
+                     "wrapper; publish through `%<publisher>s`."
 
         # @!method rails_config?(node)
         def_node_matcher :rails_config?, <<~PATTERN
