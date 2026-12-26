@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.18.1]
+
+- The offense messages of `Propitech/EventName`,
+  `Propitech/EventStoreClientAccess` and `Propitech/SubscriberShape` no longer
+  end by citing a numbered rule of movely's events page, which is deleted. Each
+  message states its rule by itself. No cop changes what it reports.
+
 ## [0.18.0]
 
 - Add `Propitech/FixedWaitInLockRaceSpec`, which flags `join` with a number,

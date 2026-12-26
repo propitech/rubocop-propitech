@@ -88,10 +88,10 @@ def handle_retry(payload); end
 
 ### `Propitech/EventStoreClientAccess`
 
-Keeps the event store behind the app's `DomainEvents` wrapper, as Rule 5 of
-movely's `docs/events.md` asks: code publishes through
-`DomainEvents::Publisher`, and `rails_event_store` stays an implementation
-detail of the wrapper. The cop flags two things outside the wrapper:
+Keeps the event store behind the app's `DomainEvents` wrapper: code publishes
+through `DomainEvents::Publisher`, and `rails_event_store` stays an
+implementation detail of the wrapper. The cop flags two things
+outside the wrapper:
 
 - a top-level constant named in `Namespaces` (default `RubyEventStore` and
   `RailsEventStore`), whatever is nested under it;
@@ -119,12 +119,11 @@ DomainEvents.find(event_id)
 
 ### `Propitech/EventName`
 
-Names each domain event as Rule 2 of movely's `docs/events.md` asks:
-`<domain>.<fact>`, with the fact in the past tense. The app derives the name
-from the class's place, so a `Booked` class in a `Booking` module under
-`DomainEvents` is `booking.booked`. The cop checks each class declared with
-`DomainEvents::Event` as its base class, with a bare `Event` read from
-inside the `DomainEvents` module, or with `self::Event` written directly in
+Names each domain event `<domain>.<fact>`, with the fact in the past tense. The
+app derives the name from the class's place, so a `Booked` class in a `Booking`
+module under `DomainEvents` is `booking.booked`. The cop checks each class
+declared with `DomainEvents::Event` as its base class, with a bare `Event` read
+from inside the `DomainEvents` module, or with `self::Event` written directly in
 that module, and flags its name when:
 
 - the class does not sit exactly at `DomainEvents::<Domain>::<Fact>`, which
@@ -168,8 +167,8 @@ end
 
 ### `Propitech/SubscriberShape`
 
-Keeps each event subscriber in the domain that reacts, as Rules 3 and 4 of
-movely's `docs/events.md` ask. A subscriber is a class declared with
+Keeps each event subscriber in the domain that reacts: it calls only that
+domain's commands and publishes no event. A subscriber is a class declared with
 `DomainEvents::AsyncSubscriber` (async) or `DomainEvents::SyncSubscriber` (it
 runs inside the publisher's transaction) as its base class; every check below
 applies to both. Apart from the `self` form described below, the cop
