@@ -41,6 +41,7 @@ module RuboCop
       #     end
       #   end
       class FixedWaitInLockRaceSpec < Base
+        # The names are movely's (spec/support/lock_races.rb): a rename there needs the same one in both messages.
         MSG_JOIN = "A loaded machine can outlast a fixed `join`. Use the `LockRaces` helper " \
                    "`join_unless_blocked` for a run that must not block, `wait_for_a_backend_to_block` " \
                    "for one that must, and `join` or `value` with no number to wait for a run to end."
