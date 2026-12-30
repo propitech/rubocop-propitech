@@ -8,8 +8,8 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
     { "FreezingMetadata" => %w[freeze_time], "FreezingSharedContexts" => [], "RealClockMetadata" => "real_clock" }
   end
 
-  def message
-    described_class::MSG
+  def message(tag: "real_clock")
+    format(described_class::MSG, tag: tag)
   end
 
   def tag_message
@@ -19,7 +19,8 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
   it "says why the example fails and to give the clock a fixed time" do
     expect(message).to include("passes until that date passes", "every pull request", "fixed time",
                                "freeze_time: Time.zone.local(...)", "travel_to(Time.zone.local(...))",
-                               "without a block", "before", "bare `:freeze_time`", "`freeze_time: true`")
+                               "without a block", "before", "bare `:freeze_time`", "`freeze_time: true`",
+                               "never compared with now", "`real_clock: \"<reason>\"`")
     expect(message).not_to include("rubocop:disable")
   end
 
@@ -601,9 +602,13 @@ RSpec.describe RuboCop::Cop::Propitech::FixedDateWithoutFrozenClock, :config do
 
     it "reads the tag name from RealClockMetadata" do
       cop_config["RealClockMetadata"] = "wall_clock"
-      expect_no_offenses(<<~RUBY)
+      expect_offense(<<~RUBY)
         it "prints it", wall_clock: "formatting only" do
           expect(format_date(Date.new(2026, 11, 3))).to eq("3 Nov 2026")
+        end
+        it "lists the sessions" do
+          Date.new(2026, 11, 3)
+          ^^^^^^^^^^^^^^^^^^^^^ #{message(tag: "wall_clock")}
         end
       RUBY
     end

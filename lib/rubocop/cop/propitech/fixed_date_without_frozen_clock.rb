@@ -17,7 +17,7 @@ module RuboCop
       # bare `:freeze_time` tag and `freeze_time: true` never freeze either: they give no time. The
       # cop reads the group's freeze, not the hook the date sits in, so `before_all` and `let_it_be` under
       # a frozen group are left alone. An argument of `travel_to` and a value of freezing metadata are the
-      # freeze and never reported. The README lists every form.
+      # freeze and never reported.
       #
       # A time never compared with now goes under `RealClockMetadata` with a non-empty reason
       # (`real_clock: "never compared with now"`); the tag without a reason is reported. The tag covers
@@ -41,7 +41,8 @@ module RuboCop
               "date passes, then fails on every pull request. Give the clock a fixed time: tag the group " \
               "`freeze_time: Time.zone.local(...)`, or call `travel_to(Time.zone.local(...))` without a " \
               "block in a `before` hook. A `freeze_time` with no time (a bare call, a bare `:freeze_time` " \
-              "tag or `freeze_time: true`) does not help."
+              "tag or `freeze_time: true`) does not help. If the date is never compared with now, tag the " \
+              "example or group it sits in `%<tag>s: \"<reason>\"` instead."
         TAG_MSG = "Give `%<tag>s` a reason as a non-empty string, such as " \
                   "`%<tag>s: \"never compared with now\"`; without one it does not let a fixed date through."
 
@@ -83,7 +84,7 @@ module RuboCop
           return if freeze_value?(node) || real_clock_context?(node)
           return if clock_frozen?(node)
 
-          add_offense(node)
+          add_offense(node, message: format(MSG, tag: real_clock_tag))
         end
 
         private

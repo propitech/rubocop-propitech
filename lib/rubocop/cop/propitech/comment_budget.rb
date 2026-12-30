@@ -21,8 +21,8 @@ module RuboCop
         include CommentLineLength
 
         MSG = "Comments are a YARDoc usage block, a directive, or an external constraint note " \
-              "within the line budget; rationale goes to the pull request, Linear or Notion " \
-              "(AGENTS.md#code-style)."
+              "within the line budget, which is %<max>d here (`%<key>s`); rationale goes to the " \
+              "pull request, Linear or Notion (AGENTS.md#code-style)."
 
         SCHEMA_HEADER = /\A#\s*==\s*Schema Information\b/
         SCHEMA_SECTION = /\A\#\s*(?:Table\ name:|Database\ name:|Schema\ version:|Indexes\b|
@@ -57,7 +57,11 @@ module RuboCop
         def check_run(run)
           return if directive_run?(run) || yardoc_run?(run) || run.size <= max_lines_for(run)
 
-          add_offense(run.first, message: MSG)
+          add_offense(run.first, message: format(MSG, max: max_lines_for(run), key: max_lines_key(run)))
+        end
+
+        def max_lines_key(run)
+          above_class_or_module?(run) ? "MaxClassProseLines" : "MaxProseLines"
         end
 
         def schema_block(run)

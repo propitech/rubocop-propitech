@@ -63,7 +63,8 @@ module RuboCop
               "Sunday is closed, and the spec fails with \"Starts at falls on a day the school is closed\" " \
               "when it runs next to a closed day. Build it with `open_days_from_now`, `open_days_ago`, " \
               "`open_day_on_or_after`, `open_day_on_or_before` or `open_day_noon`, tag the example " \
-              "`:open_day`, or wrap it in `travel_to`."
+              "`:open_day`, or wrap it in `travel_to`. `:open_day` does not clear a whole number of days: " \
+              "use `open_days_from_now(n)` or `open_days_ago(n)` for those."
 
         DEFAULTS = { "Factories" => %w[occurrence] }.freeze
 

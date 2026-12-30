@@ -11,7 +11,9 @@ RSpec.describe RuboCop::Cop::Propitech::SessionAtClockRelativeTime, :config do
   end
 
   it "names the closed-day failure and the helpers in the message" do
-    expect(message).to include("closed", "open_days_from_now", "open_day_noon", ":open_day", "travel_to")
+    expect(message).to include("closed", "open_days_from_now", "open_day_noon", ":open_day", "travel_to",
+                               "does not clear a whole number of days", "`open_days_from_now(n)`",
+                               "`open_days_ago(n)`")
   end
 
   describe "flagged forms" do

@@ -4,6 +4,20 @@ require "spec_helper"
 require "rubocop/propitech/plugin"
 
 RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
+  def budget_message(max, key)
+    "Comments are a YARDoc usage block, a directive, or an external constraint note within the line budget, " \
+      "which is #{max} here (`#{key}`); rationale goes to the pull request, Linear or Notion " \
+      "(AGENTS.md#code-style)."
+  end
+
+  def class_message
+    budget_message(1, "MaxClassProseLines")
+  end
+
+  def prose_message
+    budget_message(2, "MaxProseLines")
+  end
+
   it "passes a directive run spanning a shebang and a frozen_string_literal line" do
     expect_no_offenses(<<~RUBY)
       #!/usr/bin/env ruby
@@ -149,7 +163,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line2 = "# A fourth attempt is rejected by the gateway itself, ahead of our code."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       #{line2}
       class RetryPolicy; end
     RUBY
@@ -159,7 +173,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# The vendor's webhook caps a retry at three attempts before it fails."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{prose_message}
       # A fourth attempt is rejected by the gateway itself, ahead of our code.
       # The circuit breaker then opens for the remainder of the deploy window.
       def retry_webhook; end
@@ -180,7 +194,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# The vendor's webhook caps a retry at three attempts before it fails."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       # A fourth attempt is rejected by the gateway itself, ahead of our code.
       # @param payload [Hash]
       class RetryPolicy
@@ -236,7 +250,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line = "# frozen_string_literal: true"
     expect_offense(<<~RUBY)
       #{line}
-      #{"^" * line.length} #{described_class::MSG}
+      #{"^" * line.length} #{prose_message}
       # This also explains why the retry path re-verifies the payload here.
       # It stays this way because the vendor's webhook signs each retry once.
     RUBY
@@ -255,7 +269,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# We keep this because rubocop: flags the alternative pattern here"
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{prose_message}
       # We also note that reek: complains about the very same shape too
       # And brakeman: raises a similar warning against this construct
       def foo; end
@@ -266,7 +280,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# The vendor's webhook caps a retry at three attempts before it fails."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       # A fourth attempt is rejected by the gateway itself, ahead of our code.
       module Refunds; end
     RUBY
@@ -276,7 +290,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# The vendor's webhook caps a retry at three attempts before it fails."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       # A fourth attempt is rejected by the gateway itself, ahead of our code.
       class << self
       end
@@ -287,7 +301,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# Tracks who requested each refund and why."
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       # == Schema Information
       #
       #  id     :bigint           not null, primary key
@@ -300,7 +314,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
     line1 = "# == Schema Information"
     expect_offense(<<~RUBY)
       #{line1}
-      #{"^" * line1.length} #{described_class::MSG}
+      #{"^" * line1.length} #{class_message}
       #
       #  id :bigint           not null, primary key
       # This column keeps a paranoia timestamp for the soft-delete gem.
@@ -342,7 +356,7 @@ RSpec.describe RuboCop::Cop::Propitech::CommentBudget, :config do
       line = "# #{"a" * 48} #{"b" * 50}"
       expect_offense(<<~RUBY)
         #{line}
-        #{"^" * line.length} #{described_class::MSG}
+        #{"^" * line.length} #{prose_message}
         #{excess(line)} #{line_message(101)}
         # A second prose line.
         #{line}
