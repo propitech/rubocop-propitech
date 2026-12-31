@@ -16,6 +16,9 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
 
   spec.required_ruby_version = ">= 3.4"
+  # The gem is never published: RubyGems pushes it only to this host, and a
+  # .invalid name never resolves.
+  spec.metadata["allowed_push_host"] = "https://never-published.invalid"
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/propitech/rubocop-propitech"
   spec.metadata["changelog_uri"] = "https://github.com/propitech/rubocop-propitech/blob/main/CHANGELOG.md"
